@@ -120,7 +120,7 @@ runs:
             jq -r '"⚠️ **\(.findings | length)** potential secret(s), \([.findings[] | select(.verified)] | length) verified\n"' "$REPORT"
             echo "| Detector | File | Line | Commit | Verified |"
             echo "|---|---|---|---|---|"
-            jq -r 'def md: tostring | gsub("(?<c>[|`<>\\[\\]])"; "\\\(.c)");
+            jq -r 'def md: tostring | gsub("[[:cntrl:]]"; " ") | gsub("(?<c>[|`<>\\[\\]*_])"; "\\\(.c)") | gsub("@"; "@\u200b");
               .findings[:50][] | "| \(.detector|md) | \(.file|md) | \(.line // "" | md) | \(.commit // "" | .[0:8]) | \(if .verified then "🚨 yes" else "no" end) |"' "$REPORT"
             echo ""
             echo "Values are not shown. Remove the secret, rotate it if it was ever pushed, or mark a false positive in .trufflehogignore or with a \`# trufflehog:ignore\` comment."

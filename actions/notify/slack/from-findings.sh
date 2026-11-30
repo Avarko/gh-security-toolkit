@@ -48,7 +48,7 @@ run_url="$server/$repo/actions/runs/${GITHUB_RUN_ID:-0}"
 # are escaped as Slack documents, and * _ ~ ` are neutralised so a crafted
 # name cannot restyle or fake parts of the message.
 text=$(jq -r --argjson new "$new" --arg repo "$repo" --arg run "$run_url" --arg ref "${GITHUB_REF_NAME:-}" '
-	def esc: tostring | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("[*_~`]"; "ʼ");
+	def esc: tostring | gsub("[[:cntrl:]]"; " ") | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("[*_~`]"; "ʼ");
 	def emoji: {CRITICAL: "🔴", HIGH: "🟠", MEDIUM: "🟡", LOW: "🔵"}[.] // "⚪";
 	def counts: "🔴 \(.CRITICAL) · 🟠 \(.HIGH) · 🟡 \(.MEDIUM) · 🔵 \(.LOW)";
 	"*🚨 \($new | length) new security finding(s) in \($repo | esc)*" + (if $ref != "" then " (\($ref | esc))" else "" end) + "\n\n" +

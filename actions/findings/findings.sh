@@ -13,7 +13,15 @@
 # a moved finding is not a new one. Comparing counts instead, as the Pages
 # Slack notifier does, misses one fixed and one introduced in the same run.
 #
+# Only scanners that completed are read and compared. A scanner that failed
+# or was skipped reports nothing (or a partial report), which read as a
+# result would turn all its previous findings into "fixed" and, next time,
+# into "new". Its findings are left out of new and fixed until it has
+# completed in both runs.
+#
 # Usage: findings.sh <scan-output-dir> [previous-findings.json]
+# Environment: FINDINGS_CHANNEL, recorded in findings.json so the next run
+# can tell its channel's releases from another's with a longer name.
 # Writes <scan-output-dir>/findings.json and <scan-output-dir>/FINDINGS.md.
 
 set -euo pipefail
@@ -79,14 +87,35 @@ trufflehog() {
 manifest=null
 [ -s "$dir/manifest.json" ] && manifest=$(cat "$dir/manifest.json")
 
+# Scanners whose reports count: those the manifest says completed, or, with
+# no manifest, every report present. TruffleHog is not in the manifest; its
+# action fails rather than write a report when the scan fails.
+completed() { # $1 = scanner name in the manifest, $2 = report
+	if [ "$manifest" = null ]; then
+		[ -s "$2" ]
+	else
+		[ "$(jq -r --arg s "$1" '.scanners[$s].status // ""' <<<"$manifest")" = ok ]
+	fi
+}
+scanned=()
+completed fs "$dir/trivy-fs.json" && scanned+=(fs)
+completed image "$dir/trivy-image.json" && scanned+=(image)
+completed config "$dir/trivy-config.json" && scanned+=(config)
+completed semgrep "$dir/semgrep.json" && scanned+=(semgrep)
+[ -s "$dir/trufflehog.json" ] && scanned+=(trufflehog)
+in_scanned() { case " ${scanned[*]} " in *" $1 "*) return 0 ;; esac; return 1; }
+
 {
-	trivy_vulns "$dir/trivy-fs.json" fs
-	trivy_vulns "$dir/trivy-image.json" image
-	trivy_misconf "$dir/trivy-config.json"
-	semgrep "$dir/semgrep.json"
-	trufflehog "$dir/trufflehog.json"
+	in_scanned fs && trivy_vulns "$dir/trivy-fs.json" fs
+	in_scanned image && trivy_vulns "$dir/trivy-image.json" image
+	in_scanned config && trivy_misconf "$dir/trivy-config.json"
+	in_scanned semgrep && semgrep "$dir/semgrep.json"
+	in_scanned trufflehog && trufflehog "$dir/trufflehog.json"
+	true
 } | jq -s \
 	--argjson manifest "$manifest" \
+	--arg channel "${FINDINGS_CHANNEL:-}" \
+	--argjson scanned "$(printf '%s\n' "${scanned[@]}" | jq -R . | jq -s -c 'map(select(. != ""))')" \
 	--slurpfile prev <(if [ -n "$prev" ]; then cat "$prev"; else echo null; fi) '
 	def rank: {CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1}[.] // 0;
 	def key: [.kind, .scanner, .target, (.package // ""), .id] | join("|");
@@ -97,11 +126,19 @@ manifest=null
 	# is one finding.
 	(map(. + {key: key}) | unique_by(.key) | sort_by(-(.severity | rank), .key)) as $all |
 	($prev[0]) as $p |
-	(if $p == null then null else ($p.findings | map(.key)) end) as $prev_keys |
+	# Compared: scanners that completed in both runs. A previous findings.json
+	# without the list counts every scanner it has findings from.
+	(if $p == null then [] else
+		($p.scanned // ($p.findings | map(.scanner) | unique)) as $ps |
+		$scanned | map(select(. as $s | $ps | index($s) != null)) end) as $both |
+	def compared: select(.scanner as $s | $both | index($s) != null);
+	(if $p == null then null else ($p.findings | map(compared | .key)) end) as $prev_keys |
 	($all | map(.key)) as $keys |
 	{
 		format_version: "1",
 		generated_at: (now | todate),
+		channel: $channel,
+		scanned: $scanned,
 		scan: (if $manifest == null then null else {
 			commit: $manifest.target.git.commit,
 			describe: $manifest.target.git.describe,
@@ -114,9 +151,10 @@ manifest=null
 		counts: ($all | counts),
 		findings: $all,
 		comparison: (if $prev_keys == null then null else
-			($all | map(select(.key as $k | $prev_keys | index($k) | not))) as $new |
-			($p.findings | map(select(.key as $k | $keys | index($k) | not))) as $fixed |
+			($all | map(compared | select(.key as $k | $prev_keys | index($k) | not))) as $new |
+			($p.findings | map(compared | select(.key as $k | $keys | index($k) | not))) as $fixed |
 			{
+				compared_scanners: $both,
 				previous: ($p.scan // null | if . == null then null else {commit, describe, run_url, finished_at} end),
 				new: $new, fixed: $fixed,
 				new_counts: ($new | counts), fixed_counts: ($fixed | counts)
@@ -127,7 +165,10 @@ manifest=null
 # from scanned content (file names, titles), so table metacharacters are
 # escaped; GitHub sanitises HTML in both places, but a | still breaks a table.
 jq -r '
-	def md: tostring | gsub("(?<c>[|`<>\\[\\]*_])"; "\\\(.c)");
+	# A newline would end the table row and start an attacker-chosen line;
+	# an @ would mention someone in a release body. A zero-width
+	# space after it keeps the text and drops the mention.
+	def md: tostring | gsub("[[:cntrl:]]"; " ") | gsub("(?<c>[|`<>\\[\\]*_])"; "\\\(.c)") | gsub("@"; "@\u200b");
 	def row: "| \(.severity) | \(.kind) | \(.id | md) | \((.package // "") | md) | \(.target | md) | \((.fixed // "") | md) |";
 	def table($rows; $max):
 		if ($rows | length) == 0 then "_None._\n" else

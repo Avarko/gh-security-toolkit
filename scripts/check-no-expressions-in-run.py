@@ -25,7 +25,7 @@ EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}")
 # "${\u200b{ inputs.notify_on }}" in notify/slack: invisible to this check
 # and to a reviewer, still an expression to the runner, which then refused to
 # load the action at all. Treated as findings wherever they appear.
-INVISIBLE = re.compile("[\u200b\u200c\u200d\u2060\ufeff]")
+INVISIBLE = re.compile("[\u00ad\u180e\u200b-\u200f\u2060-\u2064\ufeff]")
 
 
 def run_blocks(lines):

@@ -82,7 +82,12 @@ jobs:
           [ "$COUNT" = 1 ] || { echo "::error::expected 1 finding, got $COUNT"; exit 1; }
           [ "$(jq -r '.findings[0].file' "$REPORT")" = config.yml ] || { echo "::error::wrong file"; exit 1; }
           [ "$(jq -r '.findings[0].detector' "$REPORT")" = Postgres ] || { echo "::error::wrong detector"; exit 1; }
-          if grep -rqF "$SECRET" "$(dirname "$REPORT")" "$GITHUB_STEP_SUMMARY"; then
+          # Each step has a summary file of its own; the TruffleHog step's is
+          # next to this step's. Finding it first keeps the check from
+          # passing on a file that was never written.
+          summaries=$(dirname "$GITHUB_STEP_SUMMARY")
+          grep -rqF 'TruffleHog secret scan' "$summaries" || { echo "::error::the TruffleHog step's summary is not in $summaries"; exit 1; }
+          if grep -rqF "$SECRET" "$(dirname "$REPORT")" "$summaries"; then
             echo "::error::the secret value reached the report or the job summary"; exit 1
           fi
           ! ls -A "$(dirname "$REPORT")" | grep -q '^\.' || { echo "::error::scratch files left behind"; ls -A "$(dirname "$REPORT")"; exit 1; }
@@ -102,6 +107,30 @@ jobs:
         run: |
           [ "$OUTCOME" = failure ] || { echo "::error::expected failure, got $OUTCOME"; exit 1; }
           [ "$COUNT" = 1 ] || { echo "::error::filesystem scan: expected 1 finding, got $COUNT"; exit 1; }
+
+      - name: A shallow clone
+        id: shallow
+        env:
+          DIR: ${{ steps.fixture.outputs.dir }}
+        run: |
+          git clone -q --depth 1 "file://$DIR" "$RUNNER_TEMP/th-shallow"
+          echo "dir=$RUNNER_TEMP/th-shallow" >> "$GITHUB_OUTPUT"
+
+      - name: Full history of a shallow clone is refused
+        id: th_shallow
+        continue-on-error: true
+        uses: ./actions/scanner/trufflehog
+        with:
+          path: ${{ steps.shallow.outputs.dir }}
+          fail_on_findings: "false"
+
+      - name: Check it was refused, not scanned
+        env:
+          OUTCOME: ${{ steps.th_shallow.outcome }}
+          REPORT: ${{ steps.th_shallow.outputs.report }}
+        run: |
+          [ "$OUTCOME" = failure ] || { echo "::error::a shallow full-history scan should fail, got $OUTCOME"; exit 1; }
+          [ -z "$REPORT" ] || { echo "::error::a refused scan wrote a report"; exit 1; }
 
   findings:
     name: actions/findings
@@ -167,6 +196,38 @@ jobs:
         env:
           OUTCOME: ${{ steps.gate.outcome }}
         run: '[ "$OUTCOME" = failure ] || { echo "::error::fail-on CRITICAL should have failed"; exit 1; }'
+
+      - name: A failed scanner is not compared
+        env:
+          PREV: ${{ steps.fixture.outputs.prev }}
+          CUR: ${{ steps.fixture.outputs.cur }}
+        run: |
+          set -euo pipefail
+          # Semgrep failed this time, leaving a partial report, and the one
+          # before had a finding of its own. Neither may count: not the old
+          # one as fixed, not the partial one as new.
+          dir="$RUNNER_TEMP/scan-failed"; mkdir -p "$dir"
+          cp "$CUR/trivy-fs.json" "$CUR/semgrep.json" "$dir/"
+          jq -n '{scanners: {fs: {status: "ok"}, config: {status: "skipped"}, image: {status: "skipped"}, semgrep: {status: "failed"}}}' > "$dir/manifest.json"
+          prev="$RUNNER_TEMP/scan-prev-semgrep"; mkdir -p "$prev"
+          cp "$PREV/trivy-fs.json" "$prev/"
+          jq -n '{results: [{check_id: "r.old", path: "o.java", start: {line: 1}, extra: {severity: "ERROR", message: "m"}}]}' > "$prev/semgrep.json"
+          ./actions/findings/findings.sh "$prev"
+          ./actions/findings/findings.sh "$dir" "$prev/findings.json"
+          jq '.comparison' "$dir/findings.json"
+          [ "$(jq -c '[.comparison.new[].id]' "$dir/findings.json")" = '["CVE-2000-0003"]' ] || { echo "::error::wrong new findings"; exit 1; }
+          [ "$(jq -c '[.comparison.fixed[].id]' "$dir/findings.json")" = '["CVE-2000-0002"]' ] || { echo "::error::wrong fixed findings"; exit 1; }
+
+      - name: A file name cannot add lines to FINDINGS.md
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/scan-names"; mkdir -p "$dir"
+          jq -n '{results: [{check_id: "r.x", path: "a\n# Injected @someone", start: {line: 1}, extra: {severity: "ERROR", message: "m"}}]}' > "$dir/semgrep.json"
+          ./actions/findings/findings.sh "$dir"
+          if grep -qE '^# Injected|@someone' "$dir/FINDINGS.md"; then
+            echo "::error::a file name started a line or mentioned someone"; cat "$dir/FINDINGS.md"; exit 1
+          fi
+          grep -qF 'a # Injected' "$dir/FINDINGS.md" || { echo "::error::the finding is missing"; exit 1; }
 
       - name: Slack, findings mode, no webhook configured
         id: slack

@@ -60,6 +60,7 @@ runs:
         INPUT_CHANNEL: ${{ inputs.channel }}
         INPUT_PREVIOUS: ${{ inputs.previous-findings }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        FINDINGS_CHANNEL: ${{ inputs.channel }}
       run: |
         set -euo pipefail
         dir="$INPUT_SCAN_DIR"
@@ -79,17 +80,34 @@ runs:
           # release this run is about to create does not exist yet, so the
           # newest one is the previous scan. Releases created before this
           # action existed have no findings.json and are skipped.
+          #
+          # The tag prefix alone cannot tell channels apart: channel
+          # "nightly" is a prefix of "nightly-master". The findings.json
+          # records its channel, and only one that names this channel is
+          # taken.
+          #
+          # A failed API call fails the step. Read as "no previous scan", it
+          # would turn off the comparison, and with it fail-on and Slack,
+          # while the step stayed green.
           prefix="security-scan-${INPUT_CHANNEL}-"
           prev_dir="${RUNNER_TEMP}/findings-previous-${GITHUB_RUN_ID:-0}"
           rm -rf "$prev_dir"; mkdir -p "$prev_dir"
-          tags=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
-            --jq '.[] | select(.draft | not) | [.created_at, .tag_name, ([.assets[].name] | index("findings.json") != null)] | @tsv' 2>/dev/null \
-            | awk -F'\t' -v p="$prefix" 'index($2, p) == 1 && $3 == "true"' | sort -r | cut -f2 || true)
-          tag=$(printf '%s\n' "$tags" | head -n 1)
-          if [ -n "$tag" ] && gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern findings.json --dir "$prev_dir" >/dev/null 2>&1; then
-            prev="$prev_dir/findings.json"
-            echo "Comparing with $tag"
-          else
+          listing=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[] | select(.draft | not) | [.created_at, .tag_name, ([.assets[].name] | index("findings.json") != null)] | @tsv') \
+            || { echo "::error::could not list the releases of ${GITHUB_REPOSITORY}; the token needs contents: read"; exit 1; }
+          tags=$(printf '%s\n' "$listing" | awk -F'\t' -v p="$prefix" 'index($2, p) == 1 && $3 == "true"' | sort -r | cut -f2 | head -n 20)
+          while IFS= read -r tag; do
+            [ -n "$tag" ] || continue
+            rm -f "$prev_dir/findings.json"
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern findings.json --dir "$prev_dir" >/dev/null \
+              || { echo "::error::could not download findings.json from release $tag"; exit 1; }
+            if [ "$(jq -r '.channel // ""' "$prev_dir/findings.json" 2>/dev/null)" = "$INPUT_CHANNEL" ]; then
+              prev="$prev_dir/findings.json"
+              echo "Comparing with $tag"
+              break
+            fi
+          done <<<"$tags"
+          if [ -z "$prev" ]; then
             echo "No previous scan with findings.json in channel '$INPUT_CHANNEL'; nothing to compare with"
           fi
         fi

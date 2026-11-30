@@ -28,6 +28,8 @@ image=$(grep -v -E '^[[:space:]]*(#|$)' "$image_ref_file" | head -n 1 | tr -d '[
 	|| die "actions/scan/image.ref does not name the scanner image by digest: '$image'"
 
 scan_dir=$(cd "${INPUT_PATH:-.}" 2>/dev/null && pwd -P) || die "path '${INPUT_PATH:-.}' does not exist"
+# docker -v splits its argument at ':'.
+case $scan_dir in *:*) die "path '$scan_dir' contains ':', which docker cannot mount" ;; esac
 
 scan_type=${INPUT_SCAN_TYPE:-auto}
 if [ "$scan_type" = auto ]; then
@@ -51,6 +53,7 @@ verify=false
 [ "${INPUT_VERIFY:-false}" = true ] && verify=true
 
 out=$(realpath -m -- "${INPUT_OUTPUT_DIR:-${RUNNER_TEMP:-/tmp}/trufflehog}")
+case $out in *:*) die "output_dir '$out' contains ':', which docker cannot mount" ;; esac
 case "$out/" in
 	"$scan_dir/"*) die "output_dir must be outside the scanned path ($scan_dir)" ;;
 esac
@@ -100,6 +103,10 @@ if [ "$scan_type" = git ]; then
 		cmd+=("--since-commit=$base_sha")
 		mode="git ${base_sha:0:8}..${head_sha:0:8}"
 	else
+		# actions/checkout clones one commit unless told otherwise; that
+		# scan would cover one commit and still say full history.
+		[ "$(g rev-parse --is-shallow-repository)" = false ] \
+			|| die "a full history scan needs the full history, and $scan_dir is a shallow clone: use fetch-depth: 0, give a base, or scan_type: filesystem"
 		mode="git, full history to ${head_sha:0:8}"
 	fi
 else
@@ -165,7 +172,11 @@ if [ "$count" -eq 0 ]; then
 fi
 
 echo "⚠️  $count potential secret(s), $verified verified (values not shown):"
-jq -r '.findings[] | "   \(.detector)  \(.file)\(if .line then ":\(.line)" else "" end)\(if .commit then "  @\(.commit[0:8])" else "" end)\(if .verified then "  VERIFIED" else "" end)"' "$report"
+# File names come from the scanned repository. A control character in one
+# could start a line of its own, and a line starting with :: is a workflow
+# command to the runner.
+jq -r 'def safe: tostring | gsub("[[:cntrl:]]"; "?");
+	.findings[] | (.file |= safe) | (.detector |= safe) | "   \(.detector)  \(.file)\(if .line then ":\(.line)" else "" end)\(if .commit then "  @\(.commit[0:8])" else "" end)\(if .verified then "  VERIFIED" else "" end)"' "$report"
 
 if [ "${INPUT_FAIL_ON_FINDINGS:-true}" = true ]; then
 	echo "::error::TruffleHog reported $count potential secret(s)"

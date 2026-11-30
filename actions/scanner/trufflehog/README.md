@@ -15,6 +15,25 @@ TruffleHog version is the one the release was tested with).
 - **No verification by default.** Verifying sends each candidate secret to
   its provider's API. Opt in with `verify: true` if that is acceptable; the
   container then gets network access, otherwise it runs with none.
+- **A full history scan needs the full history.** On a shallow clone (the
+  `actions/checkout` default) without `base`, the action fails instead of
+  scanning one commit and calling it the history. Use `fetch-depth: 0`.
+
+### Changes from v2.0.x
+
+Earlier v2 releases of this action called a `trufflehog` that GitHub-hosted
+runners do not have, and reported "No secrets found" when it was missing.
+On those runners it never scanned anything, so the first run of this version
+may well report findings, and fails the step by default.
+
+- `only_verified` is gone: use `results: verified`. A composite action only
+  warns about an input it does not know, so a workflow that still sets it
+  gets every result.
+- `extra_args` is gone: the options it could carry are inputs now, and free
+  text reaching the command line was the injection fixed in SECURITY.md F-1.
+- The default `results` now includes `unverified`, and verification is off
+  (`verify: false`). Without `verify: true`, nothing is verified, so
+  `has_verified` stays `false`.
 
 ## Pull request check (recommended)
 
