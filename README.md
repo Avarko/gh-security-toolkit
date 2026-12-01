@@ -135,8 +135,9 @@ Read from the repository root:
 - `.semgrep.yaml` or `.semgrep.yml`: when present, `scanx` runs Semgrep with
   it instead of the registry rulesets. Semgrep does not pick it up by itself.
 - `.trufflehogignore`: regexes, one per line, against the path from the
-  repository root; files TruffleHog skips. The same file
-  `actions/scanner/trufflehog` reads in CI.
+  repository root; files TruffleHog skips. The same file the reworked
+  `actions/scanner/trufflehog` reads in CI. A pattern that is not a valid
+  regular expression blocks the hook until it is fixed.
 - `.trivyignore` and `.semgrepignore`: read by Trivy and Semgrep directly.
   `.trivyignore.yaml` is read only when `trivy.yaml` names it with
   `ignorefile: .trivyignore.yaml` (see [Ignoring findings](#ignoring-findings-trivyignore)).
@@ -183,9 +184,11 @@ secret:
   or the path to `.trufflehogignore` with a reason (the staged version of it
   is read). `git commit --no-verify` skips the hook once.
 - **When it cannot scan** (Docker not running, no image and no network), it
-  warns and lets the commit through; CI scans the change again.
-  `SCANX_HOOK_STRICT=1` makes it block instead.
-- **Speed:** about 4-6 seconds per commit, mostly TruffleHog starting up. The
+  warns and lets the commit through. Only a CI that runs
+  `actions/scanner/trufflehog` scans the change again; `actions/security-scan`
+  does not run TruffleHog. `SCANX_HOOK_STRICT=1` makes the hook block instead.
+- **Speed:** about 2 seconds per commit on a GitHub runner, 4-6 on a laptop
+  with Docker in a VM, mostly TruffleHog starting up. The
   hook does not update scanx first; the image is checked once a day, and not
   at all with `SCANX_OFFLINE=1`. A commit with nothing to scan (a reword, a
   deletion) passes without starting a container.

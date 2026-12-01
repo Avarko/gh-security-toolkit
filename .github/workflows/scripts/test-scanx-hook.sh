@@ -176,6 +176,61 @@ commit 0 "a merge bringing in the other branch's committed secret" --no-edit
 git rm -q other.env
 git commit -q --no-verify -m "drop other.env"
 
+# ...but a secret the resolution itself adds is the merge's.
+git checkout -q -b other2
+echo theirs2 >conflict.txt
+git commit -q --no-verify -am theirs2
+git checkout -q main
+echo ours2 >conflict.txt
+git commit -q --no-verify -am ours2
+git merge -q other2 >/dev/null 2>&1 && fail "the merge was expected to conflict"
+echo "GH = \"$gh_token\"" >conflict.txt
+git add conflict.txt
+commit 1 "a merge whose resolution adds a token" --no-edit
+expect_out "Github  conflict.txt:1"
+echo merged2 >conflict.txt
+git add conflict.txt
+git commit -q --no-verify --no-edit
+
+# A committed secret moved from a deleted file to a new, different one.
+printf 'aws.accessKeyId=%s\naws.secretAccessKey=%s\n' "$aws_id" "$aws_old" >a.properties
+git add a.properties
+git commit -q --no-verify -m "a.properties"
+git rm -q a.properties
+printf '# moved here\n# with enough new lines\n# that git does not\n# call it a rename\n# at all\naws.accessKeyId=%s\naws.secretAccessKey=%s\n' "$aws_id" "$aws_old" >b.properties
+git add b.properties
+commit 0 "a committed secret moved to another file" -m move
+git rm -q b.properties
+git commit -q --no-verify -m "drop b.properties"
+
+# Submodule pointers: nothing of this repository's to read, and no fetch.
+sub1=$(git rev-parse HEAD~1)
+sub2=$(git rev-parse HEAD~2)
+git update-index --add --cacheinfo "160000,$sub1,sub"
+SCANX_HOOK_STRICT=1 commit 0 "a submodule added, strict" -m submodule
+git update-index --cacheinfo "160000,$sub2,sub"
+SCANX_HOOK_STRICT=1 commit 0 "a submodule bumped, strict" -m bump
+git rm -q --cached sub
+git commit -q --no-verify -m "drop sub"
+
+# An unanchored pattern matches below the trees the scan uses, not across
+# their names: "n/" must not exclude everything.
+cp .trufflehogignore ignore.saved
+echo 'n/' >>.trufflehogignore
+echo "GH = \"$gh_token\"" >token.py
+git add .trufflehogignore token.py
+commit 1 "an unanchored pattern does not hide other files" -m unanchored
+git rm -q --cached token.py
+rm -f token.py
+
+# An invalid pattern blocks rather than turning the hook off.
+echo 'local/[' >>.trufflehogignore
+git add .trufflehogignore
+commit 1 "an invalid .trufflehogignore pattern" -m badignore
+expect_out "invalid pattern"
+mv ignore.saved .trufflehogignore
+git add .trufflehogignore
+
 echo "y=2" >y.txt
 git add y.txt
 __GHST_DOCKER_CMD=/nonexistent/docker commit 0 "no Docker: warns, commits" -m nodocker

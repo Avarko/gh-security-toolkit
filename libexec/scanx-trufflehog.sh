@@ -55,6 +55,7 @@ mkdir "$work/meta" "$work/status"
 cp "$SCANX_HOME/libexec/trufflehog-report.py" "$work/meta/"
 
 finish() {
+	# A number of findings, or bad-ignore; nothing when the scan did not run.
 	if [ -n "${GHST_STATUS_FILE:-}" ] && [ -s "$work/status/count" ]; then
 		cp "$work/status/count" "$GHST_STATUS_FILE"
 	fi
@@ -86,19 +87,25 @@ if [ "$mode" = staged ]; then
 	fi
 	# Each parent's version is scanned too: what the commit adds is what
 	# none of them has. One parent normally, the MERGE_HEADs too in a merge.
-	gd --raw >"$work/meta/side0"
+	# Deletions too (D), for the parents' side only: a committed secret
+	# moved from a deleted file to a new one is not new.
+	gd --raw --diff-filter=ACDMRT >"$work/meta/side0"
 	merge_heads=$(git rev-parse --git-path MERGE_HEAD)
 	if [ -f "$merge_heads" ]; then
 		i=1
 		while read -r sha; do
-			gd --raw "$sha" >"$work/meta/side$i"
+			gd --raw --diff-filter=ACDMRT "$sha" >"$work/meta/side$i"
 			i=$((i + 1))
 		done <"$merge_heads"
 	fi
-	# Object names: the fields after the two modes, one record per line
-	# (paths are quoted, so none of them breaks a line).
-	cut -f1 "$work/meta"/side* | cut -d' ' -f3,4 | tr ' ' '\n' \
-		| grep -v -E '^0+$' | sort -u >"$work/meta/objects"
+	# Object names, one record per line (paths are quoted, so none of them
+	# breaks a line): ":mode mode sha sha status". Not a submodule's commit
+	# (mode 160000): it is not in this repository, and a partial clone
+	# would go and fetch it, during a commit.
+	cut -f1 "$work/meta"/side* | awk '{
+		if ($1 != ":160000") print $3
+		if ($2 != "160000") print $4
+	}' | grep -v -E '^0+$' | sort -u >"$work/meta/objects"
 	# The ignore file the commit will have, not the working tree's.
 	ignore_cmd="git cat-file blob :.trufflehogignore"
 	scan_mount=""

@@ -265,7 +265,8 @@ self_update() {
 # Findings block the commit. Not being able to scan -- Docker not running, no
 # image and no network -- warns and lets the commit through, unless
 # SCANX_HOOK_STRICT=1: a hook that blocks every commit while Docker is down
-# gets uninstalled, and CI scans the same changes again. `git commit
+# gets uninstalled. A repository whose CI runs actions/scanner/trufflehog
+# scans the same changes there again; one without has only this. `git commit
 # --no-verify` skips the hook once, for a finding that is not a secret and
 # cannot take a `# trufflehog:ignore` comment.
 
@@ -307,7 +308,7 @@ $HOOK_MARKER
 # Scans the staged changes for secrets with TruffleHog, from the toolkit's
 # scanner image, before they are committed. Skip once: git commit --no-verify.
 # Remove: scanx hook uninstall.
-PATH=\$PATH:/usr/local/bin:/opt/homebrew/bin:\$HOME/.local/bin
+PATH=\$PATH:/usr/local/bin:/opt/homebrew/bin:\$HOME/.local/bin:\$HOME/.docker/bin:\$HOME/.rd/bin:\$HOME/.orbstack/bin
 export PATH
 scanx=\$(command -v scanx 2>/dev/null) || scanx='$home_q'
 if [ ! -x "\$scanx" ]; then
@@ -371,6 +372,14 @@ hook_pre_commit() {
 		rc=127
 	fi
 	count=$(sed -n '1s/^\([0-9][0-9]*\)$/\1/p' "$status")
+	if [ "$(sed -n 1p "$status")" = bad-ignore ]; then
+		# Not Docker's fault, and not something to commit past on every
+		# commit until someone notices: a broken ignore file is fixed once.
+		echo "" >&2
+		echo "⛔ Commit blocked: .trufflehogignore (as staged) has an invalid pattern (above); fix it." >&2
+		echo "   To commit anyway, once: git commit --no-verify" >&2
+		return 1
+	fi
 	if [ "$rc" -eq 0 ] && [ "$count" = 0 ]; then
 		return 0
 	fi

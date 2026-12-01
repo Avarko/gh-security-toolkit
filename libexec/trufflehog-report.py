@@ -43,8 +43,15 @@ TRUFFLEHOG = ["trufflehog", "filesystem", ".", "--json", "--no-update", "--no-ve
               "--results=verified,unverified,unknown"]
 
 
+OBJECTS = "/tmp/objects"
+
+
 class Failed(Exception):
     pass
+
+
+class BadIgnore(Exception):
+    """.trufflehogignore has a pattern that is not a regular expression."""
 
 
 def unquote(path):
@@ -83,8 +90,11 @@ def read_side(path):
 
 
 def read_objects(stream):
-    """{sha: bytes} from `git cat-file --batch` output."""
-    objects = {}
+    """The blobs from `git cat-file --batch` output, each written to
+    OBJECTS/<sha> as it is read rather than held in memory. Returns the
+    names of those written."""
+    os.makedirs(OBJECTS, exist_ok=True)
+    objects = set()
     while True:
         header = stream.readline()
         if not header:
@@ -92,15 +102,19 @@ def read_objects(stream):
         parts = header.decode("ascii", "replace").split()
         if len(parts) == 2 and parts[1] == "missing":
             continue
-        if len(parts) != 3:
+        if len(parts) != 3 or not re.fullmatch(r"[0-9a-f]{40,64}", parts[0]):
             raise Failed(f"unexpected object header from git: {header[:80]!r}")
-        sha, kind, size = parts[0], parts[1], int(parts[2])
-        data = stream.read(size)
+        sha, kind, left = parts[0], parts[1], int(parts[2])
+        with open(os.path.join(OBJECTS, sha), "wb") as f:
+            while left:
+                chunk = stream.read(min(left, 1 << 20))
+                if not chunk:
+                    raise Failed("the objects from git were cut short")
+                f.write(chunk)
+                left -= len(chunk)
         stream.read(1)
-        if len(data) != size:
-            raise Failed("the objects from git were cut short")
         if kind == "blob":
-            objects[sha] = data
+            objects.add(sha)
 
 
 def write_tree(root, files, objects):
@@ -112,8 +126,8 @@ def write_tree(root, files, objects):
             raise Failed(f"git did not send object {sha} ({name!r})")
         dest = os.path.join(root, name)
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        with open(dest, "wb") as f:
-            f.write(objects[sha])
+        # One object can be several files; a link costs no second copy.
+        os.link(os.path.join(OBJECTS, sha), dest)
 
 
 def start(directory, exclude="/meta/exclude"):
@@ -177,16 +191,24 @@ def scan_staged():
     # each directory instead.
     work = "/tmp/scanx"
     staged = [(n, s) for n, s, m, _, _, _ in sides[0] if m != GITLINK and s != NO_OBJECT]
+    if not staged:
+        # Only submodule pointers moved, or only deletions: nothing to read.
+        return []
     write_tree(f"{work}/n", staged, objects)
     changed = []
     for j, side in enumerate(sides):
         base = [(o, s) for _, _, _, o, s, m in side if m not in (GITLINK, "000000") and s != NO_OBJECT]
         write_tree(f"{work}/b{j}", base, objects)
         changed.append({norm(n) for n, *_ in side})
-    with open("/meta/exclude") as f, open("/tmp/exclude", "w") as g:
-        for pattern in f.read().splitlines():
-            g.write(("^[^/]+/" + pattern[1:]) if pattern.startswith("^") else pattern)
-            g.write("\n")
+    # Each pattern matched below the directory a tree is in, never across
+    # its name: "n/" must not exclude every staged file. A pattern written
+    # with ^ is anchored there; one without matches anywhere after it.
+    with open("/tmp/exclude", "w") as g:
+        for pattern in ignore_patterns():
+            if pattern.startswith("^"):
+                g.write(f"^[^/]+/(?:{pattern[1:]})\n")
+            else:
+                g.write(f"^[^/]+/.*(?:{pattern})\n")
     known, new = set(), []
     for r in results(start(work, "/tmp/exclude")):
         top, _, rest = location(r)[0].partition("/")
@@ -194,8 +216,11 @@ def scan_staged():
             # Reported as the repository's path, not this directory's.
             r["SourceMetadata"]["Data"] = {"Filesystem": {"file": rest, "line": location(r)[1]}}
             new.append((r, rest))
-        else:
+        elif re.fullmatch(r"b[0-9]+", top):
             known.add(value_key(r))
+        else:
+            # Taken as a parent's, it would let the finding through.
+            raise Failed(f"TruffleHog reported a path outside the scanned trees: {safe(top)!r}")
     kept = []
     for r, path in new:
         path = norm(path)
@@ -209,6 +234,19 @@ def scan_staged():
         if value_key(r) not in known:
             kept.append(r)
     return kept
+
+
+def ignore_patterns():
+    """The project's patterns, each checked: an invalid one makes TruffleHog
+    fail, and a hook that cannot scan lets commits through."""
+    with open("/meta/exclude") as f:
+        patterns = f.read().splitlines()
+    for pattern in patterns:
+        try:
+            re.compile(pattern)
+        except re.error as e:
+            raise BadIgnore(f"{pattern!r}: {e}")
+    return patterns
 
 
 def norm(name):
@@ -225,9 +263,21 @@ def safe(value):
 def main(argv):
     mode, report_path, count_path = argv[1:4]
     try:
-        found = scan_staged() if mode == "staged" else results(start("/scan"))
+        if mode == "staged":
+            found = scan_staged()
+        else:
+            ignore_patterns()
+            found = results(start("/scan"))
+    except BadIgnore as e:
+        print(f"❌ .trufflehogignore has a pattern that is not a regular expression: {e}", file=sys.stderr)
+        with open(count_path, "w") as f:
+            f.write("bad-ignore\n")
+        return 2
     except Failed as e:
         print(f"❌ {e}; nothing was reported", file=sys.stderr)
+        return 2
+    except Exception as e:  # anything else is a failed scan, not findings
+        print(f"❌ the TruffleHog report failed: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
 
     findings = sorted({(*location(r), str(r.get("DetectorName", "?")), r.get("Verified") is True)
