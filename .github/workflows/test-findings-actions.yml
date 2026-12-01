@@ -86,8 +86,10 @@ jobs:
           # next to this step's. Finding it first keeps the check from
           # passing on a file that was never written.
           summaries=$(dirname "$GITHUB_STEP_SUMMARY")
-          grep -rqF 'TruffleHog secret scan' "$summaries" || { echo "::error::the TruffleHog step's summary is not in $summaries"; exit 1; }
-          if grep -rqF "$SECRET" "$(dirname "$REPORT")" "$summaries"; then
+          grep -qF 'TruffleHog secret scan' "$summaries"/step_summary_* || { echo "::error::the TruffleHog step's summary is not in $summaries"; exit 1; }
+          # Summaries only: the same directory holds the fixture step's
+          # outputs, which carry the secret on purpose.
+          if grep -rqF "$SECRET" "$(dirname "$REPORT")" || grep -qF "$SECRET" "$summaries"/step_summary_*; then
             echo "::error::the secret value reached the report or the job summary"; exit 1
           fi
           ! ls -A "$(dirname "$REPORT")" | grep -q '^\.' || { echo "::error::scratch files left behind"; ls -A "$(dirname "$REPORT")"; exit 1; }
@@ -149,6 +151,9 @@ jobs:
           vuln() { jq -n --arg id "$1" --arg sev "$2" '{VulnerabilityID: $id, PkgName: "org.example:lib", InstalledVersion: "1.0", FixedVersion: "1.1", Severity: $sev}'; }
           jq -n --argjson a "$(vuln CVE-2000-0001 HIGH)" --argjson b "$(vuln CVE-2000-0002 MEDIUM)" \
             '{SchemaVersion: 2, Results: [{Target: "pom.xml", Vulnerabilities: [$a, $b]}]}' > "$prev/trivy-fs.json"
+          # Semgrep ran before and found nothing, so what it finds now is new.
+          # Had it not run, its findings now would be a baseline, not new.
+          jq -n '{results: [], errors: []}' > "$prev/semgrep.json"
           # One fixed (0002), one new (0003) -- the counts per severity change
           # only for CRITICAL, so a count comparison would see half of it.
           jq -n --argjson a "$(vuln CVE-2000-0001 HIGH)" --argjson c "$(vuln CVE-2000-0003 CRITICAL)" \
