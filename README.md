@@ -154,7 +154,8 @@ scanx hook install      # writes .git/hooks/pre-commit
 ```
 
 Each `git commit` then runs TruffleHog from the scanner image on what is
-staged, and refuses the commit when a line it adds looks like a secret:
+staged, and refuses the commit when it adds something that looks like a
+secret:
 
 ```text
 🔑 TruffleHog: 2 potential secret(s) in the staged changes (values not shown):
@@ -164,24 +165,32 @@ staged, and refuses the commit when a line it adds looks like a secret:
 ⛔ Commit blocked: 2 potential secret(s) in the staged changes (listed above).
 ```
 
-- **What is scanned:** the staged version of each added, copied, modified or
-  renamed file, which is what the commit will contain, whatever the working
-  tree has. Files are scanned whole, but only findings on lines the commit adds
-  count: a secret already in `HEAD` is for `scanx scan trufflehog` and CI.
-  A binary file counts whole.
-- **Nothing leaves the machine:** the container has no network and TruffleHog
-  runs with `--no-verification`, which would otherwise send each candidate to
-  the service it belongs to. Its raw output, which holds the values, stays in
-  the container; the output and `.scanx/trufflehog-staged.json` name the
+- **What is scanned:** the staged version of each added, copied, modified,
+  renamed or retyped file, as git stores it (no smudge or line-ending
+  filters), which is what the commit will contain, whatever the working tree
+  has. The previous version of each is scanned too, and a finding counts only
+  when its value is new: a secret already in `HEAD` is for
+  `scanx scan trufflehog` and CI, but a rotated one is new even when its
+  line, such as an AWS key ID, is not. In a merge, what either branch already
+  had does not count.
+- **Nothing leaves the machine, or reaches its disk:** the files go to the
+  container on stdin, the container has no network, and TruffleHog runs with
+  `--no-verification`, which would otherwise send each candidate to the
+  service it belongs to. Its raw output, which holds the values, stays in the
+  container; the output and `.scanx/trufflehog-staged.json` name the
   detector, file and line only.
 - **Not a secret:** add `# trufflehog:ignore` to the line (any comment syntax),
-  or the path to `.trufflehogignore` with a reason. `git commit --no-verify`
-  skips the hook once.
+  or the path to `.trufflehogignore` with a reason (the staged version of it
+  is read). `git commit --no-verify` skips the hook once.
 - **When it cannot scan** (Docker not running, no image and no network), it
   warns and lets the commit through; CI scans the change again.
   `SCANX_HOOK_STRICT=1` makes it block instead.
-- **Speed:** about 3-5 seconds per commit, mostly TruffleHog starting up. The
-  hook does not update scanx first; the image is checked once a day.
+- **Speed:** about 4-6 seconds per commit, mostly TruffleHog starting up. The
+  hook does not update scanx first; the image is checked once a day, and not
+  at all with `SCANX_OFFLINE=1`. A commit with nothing to scan (a reword, a
+  deletion) passes without starting a container.
+- **macOS Git GUIs** start hooks without your shell's environment: the hook
+  adds Homebrew's paths and uses `gmake` when `make` is Apple's 3.81.
 - **Hook managers:** `scanx hook install` leaves an existing `pre-commit` hook
   alone and does nothing when `core.hooksPath` is set (husky, lefthook). Call
   `scanx hook pre-commit` from those instead; it exits non-zero to block. For

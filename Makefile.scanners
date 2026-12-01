@@ -1336,6 +1336,7 @@ sec/scan/semgrep: $(__GHST_SEMGREP_PREREQ) # Scan code with Semgrep (uses .semgr
 # secrets in full and stays inside the container; the report in .scanx/ has
 # the detector, file and line only. Findings exit 2, like a Trivy exit-code.
 __GHST_TRUFFLEHOG_FINDINGS_EXIT ?= 1
+__GHST_TRUFFLEHOG_STATUS ?=
 __GHST_TRUFFLEHOG_DOCKER_OPTS = --rm --network=none $(__GHST_HARDEN_OPTS) $(__GHST_USER_OPTS) \
 	$(if $(__GHST_PLATFORM),--platform=$(__GHST_PLATFORM),) $(__GHST_RUN_LABEL)
 __GHST_TRUFFLEHOG = @if [ -z "$(SCANX_HOME)" ]; then \
@@ -1344,7 +1345,7 @@ __GHST_TRUFFLEHOG = @if [ -z "$(SCANX_HOME)" ]; then \
 	fi; \
 	GHST_DOCKER="$(__GHST_DOCKER_CMD)" GHST_IMAGE="$(__GHST_IMAGE)" \
 	GHST_DOCKER_OPTS="$(__GHST_TRUFFLEHOG_DOCKER_OPTS)" GHST_REPORT_OUT="$(__GHST_REPORT_OUT)" \
-	GHST_FINDINGS_EXIT="$(__GHST_TRUFFLEHOG_FINDINGS_EXIT)" \
+	GHST_FINDINGS_EXIT="$(__GHST_TRUFFLEHOG_FINDINGS_EXIT)" GHST_STATUS_FILE="$(__GHST_TRUFFLEHOG_STATUS)" \
 	SCANX_HOME="$(SCANX_HOME)" sh "$(SCANX_HOME)/libexec/scanx-trufflehog.sh"
 
 .PHONY: sec/scan/trufflehog

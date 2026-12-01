@@ -107,6 +107,75 @@ rm -f -- "$name"
 git mv legacy.env renamed.env
 commit 0 "a rename adds nothing" -m rename
 
+# The value counts, not the line: a rotated AWS secret keeps its key ID line,
+# which is where TruffleHog reports the pair.
+aws_old="1tUm636uS1yOEcfP5pvf""qJ/ml36mF7AkyHsEU0IV"
+printf 'aws.accessKeyId=%s\naws.secretAccessKey=%s\n' "$aws_id" "$aws_old" >aws.properties
+git add aws.properties
+git commit -q --no-verify -m "an old AWS pair, committed past the hook"
+printf 'aws.accessKeyId=%s\naws.secretAccessKey=%s\n' "$aws_id" "$aws_secret" >aws.properties
+git add aws.properties
+commit 1 "a rotated AWS secret, key ID line unchanged" -m rotate
+expect_out "AWS  aws.properties:1"
+git rm -q -f aws.properties
+git commit -q --no-verify -m "drop aws.properties"
+
+# A symlink that becomes a file (type change, T).
+ln -s README.md cfg
+git add cfg
+git commit -q --no-verify -m "a symlink"
+rm cfg
+echo "GH = \"$gh_token\"" >cfg
+git add cfg
+commit 1 "a symlink replaced by a file with a token" -m typechange
+rm -f cfg
+git checkout -q HEAD -- cfg
+
+# Nothing to scan is a clean result, even strict.
+SCANX_HOOK_STRICT=1 commit 0 "a reword with nothing staged, strict" --amend -m reworded
+expect_out "nothing staged to scan"
+
+# A smudge filter must not change what is scanned: the raw blob is.
+printf '*.cfg filter=hdr\n' >.gitattributes
+git config filter.hdr.clean cat
+git config filter.hdr.smudge "sed '1i # header'"
+echo "GH = \"$gh_token\"" >app.cfg
+git add .gitattributes app.cfg
+commit 1 "a file behind a smudge filter" -m smudge
+expect_out "Github  app.cfg:1"
+git rm -q --cached .gitattributes app.cfg
+rm -f .gitattributes app.cfg
+git config --unset filter.hdr.clean
+git config --unset filter.hdr.smudge
+
+# A name that is not UTF-8.
+latin=$'caf\xe9.py'
+echo "GH = \"$gh_token\"" >"$latin"
+git add -- "$latin"
+commit 1 "a file name that is not UTF-8" -m latin1
+git rm -q --cached -- "$latin"
+rm -f -- "$latin"
+
+# A conflicted merge, concluded by git commit (which runs pre-commit): the
+# other branch's committed secret is not this commit's.
+echo base >conflict.txt
+git add conflict.txt
+git commit -q --no-verify -m base
+git checkout -q -b other
+echo "url=${pg_url/app:/other:}" >other.env
+echo theirs >conflict.txt
+git add other.env conflict.txt
+git commit -q --no-verify -m "other branch, with a secret"
+git checkout -q main
+echo ours >conflict.txt
+git commit -q --no-verify -am ours
+git merge -q other >/dev/null 2>&1 && fail "the merge was expected to conflict"
+echo merged >conflict.txt
+git add conflict.txt
+commit 0 "a merge bringing in the other branch's committed secret" --no-edit
+git rm -q other.env
+git commit -q --no-verify -m "drop other.env"
+
 echo "y=2" >y.txt
 git add y.txt
 __GHST_DOCKER_CMD=/nonexistent/docker commit 0 "no Docker: warns, commits" -m nodocker

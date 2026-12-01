@@ -4,14 +4,21 @@
 # already made sure the scanner image is here and current.
 #
 #   tree    the files in the current directory, as on disk
-#   staged  what the next commit would add: the staged version of each
-#           changed file, findings only on the lines it adds
+#   staged  what the next commit adds: the index's version of each changed
+#           file, findings only for values none of the commit's parents has
+#
+# The scanning and the comparison happen in the container, in
+# trufflehog-report.py. For a staged scan the files go to it on stdin, as
+# git's raw objects, so their contents are never written to this machine's
+# disk by this script: what it keeps in its scratch directory is paths and
+# object names.
 #
 # Exit status: 0 nothing found, 1 findings, 2 the scan itself failed.
 #
 # Environment (from the Makefile): GHST_DOCKER, GHST_IMAGE, GHST_DOCKER_OPTS,
 # GHST_REPORT_OUT, SCANX_HOME; GHST_FINDINGS_EXIT, the status for findings
-# (default 1; the hook sets 0 and reads the report).
+# (default 1); GHST_STATUS_FILE, where to write the number of findings once
+# the scan has run (the hook reads it).
 
 set -eu
 
@@ -32,42 +39,75 @@ rm -f "$out/$report_name"
 
 # Scratch space Docker can mount: under $HOME, which every Docker runtime
 # shares with its VM (Colima does not share /var/folders, macOS's TMPDIR).
-# It holds the staged files, which are the developer's own, and the diff.
 scratch_base=$HOME/.cache/gh-security-toolkit/scratch
 mkdir -p "$scratch_base"
 work=$(mktemp -d "$scratch_base/trufflehog.XXXXXX")
 trap 'rm -rf "$work"' EXIT
+trap 'exit 129' HUP
 trap 'exit 130' INT
+trap 'exit 131' QUIT
 trap 'exit 143' TERM
 chmod 700 "$work"
-mkdir "$work/meta"
+mkdir "$work/meta" "$work/status"
+# The report script is copied next to the scan's other inputs rather than
+# mounted from the toolkit clone, which may be somewhere Docker's VM does
+# not share.
+cp "$SCANX_HOME/libexec/trufflehog-report.py" "$work/meta/"
+
+finish() {
+	if [ -n "${GHST_STATUS_FILE:-}" ] && [ -s "$work/status/count" ]; then
+		cp "$work/status/count" "$GHST_STATUS_FILE"
+	fi
+	if [ -s "$out/$report_name" ]; then
+		echo "📄 Report (no secret values): $out/$report_name" >&2
+	fi
+	exit "$1"
+}
 
 if [ "$mode" = staged ]; then
 	git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "not inside a git working tree"
 	top=$(git rev-parse --show-toplevel)
 	cd "$top"
 	# Settings a developer may have that change what git diff prints, set
-	# back to the defaults this script parses.
+	# back to the defaults trufflehog-report.py parses. T: a symlink that
+	# became a file is a new file.
 	gd() {
-		git -c core.quotePath=true -c diff.relative=false -c diff.noprefix=false \
-			diff --cached -M --diff-filter=ACMR --no-color --no-ext-diff --no-textconv "$@"
+		git -c core.quotePath=true -c diff.relative=false \
+			diff --cached -M --diff-filter=ACMRT --no-color --no-ext-diff --no-textconv \
+			--no-abbrev "$@"
 	}
 	if gd --quiet; then
+		# A reword, a deletion, an empty commit: nothing to scan, and that
+		# is a result.
+		printf '{\n  "format_version": "1",\n  "tool": "trufflehog",\n  "mode": "staged",\n  "findings_count": 0,\n  "findings": []\n}\n' >"$out/$report_name"
+		echo 0 >"$work/status/count"
 		echo "✅ TruffleHog: nothing staged to scan" >&2
-		exit 0
+		finish 0
 	fi
-	mkdir "$work/files"
-	# The index's version of each file, not the working tree's: that is what
-	# the commit will contain. Paths go NUL-separated end to end.
-	gd --name-only -z | git checkout-index --prefix="$work/files/" -z --stdin
-	gd -U0 --src-prefix=a/ --dst-prefix=b/ >"$work/meta/staged.diff"
-	gd --numstat -z >"$work/meta/staged.numstat"
-	scan_dir=$work/files
+	# Each parent's version is scanned too: what the commit adds is what
+	# none of them has. One parent normally, the MERGE_HEADs too in a merge.
+	gd --raw >"$work/meta/side0"
+	merge_heads=$(git rev-parse --git-path MERGE_HEAD)
+	if [ -f "$merge_heads" ]; then
+		i=1
+		while read -r sha; do
+			gd --raw "$sha" >"$work/meta/side$i"
+			i=$((i + 1))
+		done <"$merge_heads"
+	fi
+	# Object names: the fields after the two modes, one record per line
+	# (paths are quoted, so none of them breaks a line).
+	cut -f1 "$work/meta"/side* | cut -d' ' -f3,4 | tr ' ' '\n' \
+		| grep -v -E '^0+$' | sort -u >"$work/meta/objects"
+	# The ignore file the commit will have, not the working tree's.
+	ignore_cmd="git cat-file blob :.trufflehogignore"
+	scan_mount=""
 else
 	top=$(pwd -P)
-	scan_dir=$top
+	ignore_cmd="cat .trufflehogignore"
+	scan_mount=$top
 fi
-case $scan_dir$out in *:*) die "a path with ':' in it cannot be mounted by docker: $scan_dir, $out" ;; esac
+case $scan_mount$out$work in *:*) die "a path with ':' in it cannot be mounted by docker: $scan_mount $out $work" ;; esac
 
 # The project's ignore file, the one actions/scanner/trufflehog reads: regexes
 # against the path from the repository root. Comments and blank lines are
@@ -77,46 +117,44 @@ case $scan_dir$out in *:*) die "a path with ':' in it cannot be mounted by docke
 		echo '^\.git/'
 		echo '^\.scanx/'
 	fi
-	if [ -f "$top/.trufflehogignore" ]; then
-		grep -v -E '^[[:space:]]*(#|$)' "$top/.trufflehogignore" || true
+	if ignores=$($ignore_cmd 2>/dev/null); then
+		echo "ℹ️  Using .trufflehogignore" >&2
+		printf '%s\n' "$ignores" | grep -v -E '^[[:space:]]*(#|$)' || true
 	fi
 } >"$work/meta/exclude"
-if [ -f "$top/.trufflehogignore" ]; then
-	echo "ℹ️  Using .trufflehogignore" >&2
-fi
 
-# Inside the container: TruffleHog's raw output, which has the secrets in it,
-# goes to the container's /tmp (a tmpfs) and is gone when it exits. Only the
-# report trufflehog-report.py writes reaches the host. The image's Python is
-# Semgrep's, versioned in its name (python3.14), so it is found by pattern.
-# --no-verification and --network=none: nothing found is sent anywhere.
+# The image's Python is Semgrep's, versioned in its name (python3.14), so it
+# is found by pattern. --network=none, and no verification in the report
+# script: nothing found is sent anywhere.
 # shellcheck disable=SC2016 # expanded by the container's sh, not this one
 inner='
-trufflehog filesystem . --json --no-update --no-verification \
-	--results=verified,unverified,unknown --exclude-paths=/meta/exclude \
-	>/tmp/raw 2>/tmp/log && rc=0 || rc=$?
 py=""
 for p in /usr/bin/python3 /usr/bin/python3.[0-9]*; do
 	if [ -x "$p" ]; then py=$p; break; fi
 done
 [ -n "$py" ] || { echo "❌ the scanner image has no Python for the report" >&2; exit 2; }
-exec "$py" -I /tool/trufflehog-report.py "$0" "$rc" /tmp/raw /tmp/log "/out/$1" \
-	/meta/staged.diff /meta/staged.numstat
+exec "$py" -I /meta/trufflehog-report.py "$0" "/out/$1" /status/count
 '
 echo "🔍 Scanning $([ "$mode" = staged ] && echo "staged changes" || echo "$top") for secrets with TruffleHog..." >&2
-# shellcheck disable=SC2086 # GHST_DOCKER_OPTS is a list of options
-"$GHST_DOCKER" run $GHST_DOCKER_OPTS \
-	-v "$scan_dir":/scan:ro -v "$work/meta":/meta:ro \
-	-v "$SCANX_HOME/libexec":/tool:ro -v "$out":/out -w /scan \
-	--entrypoint sh "$GHST_IMAGE" -c "$inner" "$mode" "$report_name" && rc=0 || rc=$?
+rc=0
+if [ "$mode" = staged ]; then
+	# shellcheck disable=SC2086 # GHST_DOCKER_OPTS is a list of options
+	git cat-file --batch <"$work/meta/objects" \
+		| "$GHST_DOCKER" run -i $GHST_DOCKER_OPTS \
+			-v "$work/meta":/meta:ro -v "$work/status":/status -v "$out":/out -w /tmp \
+			--entrypoint sh "$GHST_IMAGE" -c "$inner" staged "$report_name" || rc=$?
+else
+	# shellcheck disable=SC2086 # GHST_DOCKER_OPTS is a list of options
+	"$GHST_DOCKER" run $GHST_DOCKER_OPTS \
+		-v "$scan_mount":/scan:ro -v "$work/meta":/meta:ro -v "$work/status":/status \
+		-v "$out":/out -w /scan \
+		--entrypoint sh "$GHST_IMAGE" -c "$inner" tree "$report_name" </dev/null || rc=$?
+fi
 case $rc in
 	0) ;;
-	1)
-		# The hook reads the count from the report and says so itself;
-		# make's "Error 1" line under its message would only be noise.
-		rc=${GHST_FINDINGS_EXIT:-1}
-		;;
+	# The hook reads the count and says so itself; make's "Error 1" line
+	# under its message would only be noise.
+	1) rc=${GHST_FINDINGS_EXIT:-1} ;;
 	*) rc=2 ;;
 esac
-[ -s "$out/$report_name" ] && echo "📄 Report (no secret values): $out/$report_name" >&2
-exit "$rc"
+finish "$rc"
