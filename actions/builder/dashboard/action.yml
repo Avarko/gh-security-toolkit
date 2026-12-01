@@ -15,15 +15,14 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Checkout toolkit repository
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      with:
-        repository: Avarko/gh-security-toolkit
-        # The release this action was called at, so a dashboard built through
-        # a pinned publisher is that release's too. Empty only when the action
-        # is used by path from a checkout of this repository.
-        ref: ${{ github.action_ref || 'main' }}
-        path: _toolkit
+    - name: Prepare dashboard sources
+      id: source
+      shell: bash
+      run: |
+        set -euo pipefail
+        build_dir=$(mktemp -d "${RUNNER_TEMP}/security-dashboard.XXXXXX")
+        cp -R "${GITHUB_ACTION_PATH}/../../../dashboard/." "$build_dir/"
+        printf 'path=%s\n' "$build_dir" >> "$GITHUB_OUTPUT"
 
     - name: Setup Node.js
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
@@ -31,20 +30,20 @@ runs:
       with:
         node-version: ${{ inputs.node-version }}
         cache: 'npm'
-        cache-dependency-path: _toolkit/dashboard/package-lock.json
+        cache-dependency-path: ${{ steps.source.outputs.path }}/package-lock.json
 
     - name: Install dependencies
       shell: bash
+      working-directory: ${{ steps.source.outputs.path }}
       run: |
         set -euo pipefail
-        cd _toolkit/dashboard
         npm ci
 
     - name: Build dashboard
       shell: bash
+      working-directory: ${{ steps.source.outputs.path }}
       run: |
         set -euo pipefail
-        cd _toolkit/dashboard
         npm run build
         echo "✅ Dashboard build complete"
         # Vite build output
@@ -54,5 +53,5 @@ runs:
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
       with:
         name: __gh_security_toolkit__security-dashboard-build
-        path: _toolkit/dashboard/dist
+        path: ${{ steps.source.outputs.path }}/dist
         retention-days: 1

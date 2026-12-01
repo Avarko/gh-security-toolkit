@@ -1,6 +1,6 @@
 # Dashboard Builder Action
 
-Builds the React+Remix security dashboard SPA from `dashboard/` directory.
+Builds the React+Remix security dashboard SPA from the `dashboard/` sources bundled with the action version being run. It copies those sources to a temporary build directory; no additional toolkit checkout is needed.
 
 ## Usage
 
@@ -13,7 +13,7 @@ Builds the React+Remix security dashboard SPA from `dashboard/` directory.
 
 ## Outputs
 
-- **artifact-name**: `security-dashboard-build` - Name of the uploaded artifact containing `dist/` static files
+- **artifact-name**: `__gh_security_toolkit__security-dashboard-build` - Name of the uploaded artifact containing `dist/` static files
 
 ## Build Process
 
