@@ -95,7 +95,14 @@ runs:
           listing=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
             --jq '.[] | select(.draft | not) | [.created_at, .tag_name, ([.assets[].name] | index("findings.json") != null)] | @tsv') \
             || { echo "::error::could not list the releases of ${GITHUB_REPOSITORY}; the token needs contents: read"; exit 1; }
-          tags=$(printf '%s\n' "$listing" | awk -F'\t' -v p="$prefix" 'index($2, p) == 1 && $3 == "true"' | sort -r | cut -f2 | head -n 20)
+          # After the prefix, a tag of this channel has a run stamp: digits,
+          # T, Z and dashes (security-scan's 20261130T120000Z, or run id and
+          # attempt). That leaves out "nightly-master-..." for "nightly";
+          # the channel recorded in findings.json settles the rest. awk, not
+          # head: head exits early, and under pipefail that fails the step.
+          tags=$(printf '%s\n' "$listing" \
+            | awk -F'\t' -v p="$prefix" 'index($2, p) == 1 && substr($2, length(p) + 1) ~ /^[0-9][0-9TZ-]*$/ && $3 == "true"' \
+            | sort -r | cut -f2 | awk 'NR <= 20')
           while IFS= read -r tag; do
             [ -n "$tag" ] || continue
             rm -f "$prev_dir/findings.json"
@@ -107,7 +114,9 @@ runs:
               break
             fi
           done <<<"$tags"
-          if [ -z "$prev" ]; then
+          if [ -z "$prev" ] && [ -n "$tags" ]; then
+            echo "::warning::none of the $(printf '%s\n' "$tags" | wc -l) newest releases tagged ${prefix}* has a findings.json of channel '$INPUT_CHANNEL'; nothing to compare with"
+          elif [ -z "$prev" ]; then
             echo "No previous scan with findings.json in channel '$INPUT_CHANNEL'; nothing to compare with"
           fi
         fi

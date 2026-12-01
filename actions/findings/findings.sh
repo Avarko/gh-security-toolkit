@@ -16,8 +16,10 @@
 # Only scanners that completed are read and compared. A scanner that failed
 # or was skipped reports nothing (or a partial report), which read as a
 # result would turn all its previous findings into "fixed" and, next time,
-# into "new". Its findings are left out of new and fixed until it has
-# completed in both runs.
+# into "new". Instead its previous findings are carried forward as its
+# baseline ("carried" in findings.json), so when it completes again, what
+# appeared meanwhile is new. A scanner with no baseline at all (newly
+# enabled, or the channel's first scan) sets one and reports nothing as new.
 #
 # Usage: findings.sh <scan-output-dir> [previous-findings.json]
 # Environment: FINDINGS_CHANNEL, recorded in findings.json so the next run
@@ -126,19 +128,25 @@ in_scanned() { case " ${scanned[*]} " in *" $1 "*) return 0 ;; esac; return 1; }
 	# is one finding.
 	(map(. + {key: key}) | unique_by(.key) | sort_by(-(.severity | rank), .key)) as $all |
 	($prev[0]) as $p |
-	# Compared: scanners that completed in both runs. A previous findings.json
-	# without the list counts every scanner it has findings from.
+	# Scanners the previous findings.json has a baseline for. One without the
+	# list (given as previous-findings) is read from its manifest statuses.
 	(if $p == null then [] else
-		($p.scanned // ($p.findings | map(.scanner) | unique)) as $ps |
-		$scanned | map(select(. as $s | $ps | index($s) != null)) end) as $both |
+		($p.baseline // $p.scanned //
+			((($p.scan.scanners // {}) | to_entries | map(select(.value == "ok") | .key))
+				+ ($p.findings | map(.scanner)) | unique)) end) as $pbase |
+	(if $p == null then [] else $p.findings + ($p.carried // []) end) as $pall |
+	($scanned | map(select(. as $s | $pbase | index($s) != null))) as $both |
+	($pbase | map(select(. as $s | $scanned | index($s) == null))) as $carried_scanners |
 	def compared: select(.scanner as $s | $both | index($s) != null);
-	(if $p == null then null else ($p.findings | map(compared | .key)) end) as $prev_keys |
+	(if $p == null then null else ($pall | map(compared | .key)) end) as $prev_keys |
 	($all | map(.key)) as $keys |
 	{
 		format_version: "1",
 		generated_at: (now | todate),
 		channel: $channel,
 		scanned: $scanned,
+		baseline: ($scanned + $carried_scanners | unique),
+		carried: ($pall | map(select(.scanner as $s | $carried_scanners | index($s) != null))),
 		scan: (if $manifest == null then null else {
 			commit: $manifest.target.git.commit,
 			describe: $manifest.target.git.describe,
@@ -152,9 +160,11 @@ in_scanned() { case " ${scanned[*]} " in *" $1 "*) return 0 ;; esac; return 1; }
 		findings: $all,
 		comparison: (if $prev_keys == null then null else
 			($all | map(compared | select(.key as $k | $prev_keys | index($k) | not))) as $new |
-			($p.findings | map(compared | select(.key as $k | $keys | index($k) | not))) as $fixed |
+			($pall | map(compared | select(.key as $k | $keys | index($k) | not))) as $fixed |
 			{
 				compared_scanners: $both,
+				not_completed: $carried_scanners,
+				no_baseline: ($scanned | map(select(. as $s | $both | index($s) == null))),
 				previous: ($p.scan // null | if . == null then null else {commit, describe, run_url, finished_at} end),
 				new: $new, fixed: $fixed,
 				new_counts: ($new | counts), fixed_counts: ($fixed | counts)
@@ -169,7 +179,9 @@ jq -r '
 	# an @ would mention someone in a release body. A zero-width
 	# space after it keeps the text and drops the mention.
 	def md: tostring | gsub("[[:cntrl:]]"; " ") | gsub("(?<c>[|`<>\\[\\]*_])"; "\\\(.c)") | gsub("@"; "@\u200b");
-	def row: "| \(.severity) | \(.kind) | \(.id | md) | \((.package // "") | md) | \(.target | md) | \((.fixed // "") | md) |";
+	# In a code span backslashes show as they are, and a backtick ends it.
+	def code: tostring | gsub("[[:cntrl:]`]"; " ") | gsub("@"; "@\u200b");
+	def row: "| \(.severity | md) | \(.kind | md) | \(.id | md) | \((.package // "") | md) | \(.target | md) | \((.fixed // "") | md) |";
 	def table($rows; $max):
 		if ($rows | length) == 0 then "_None._\n" else
 		"| Severity | Kind | ID | Package | Where | Fixed in |\n|---|---|---|---|---|---|\n" +
@@ -179,13 +191,19 @@ jq -r '
 
 	"## 🔍 Security scan findings\n",
 	(if .scan then
-		"Commit `\(.scan.describe // .scan.commit // "?" | md)` · toolkit `\(.scan.toolkit_release // "?" | md)` · scanners: " +
+		"Commit `\(.scan.describe // .scan.commit // "?" | code)` · toolkit `\(.scan.toolkit_release // "?" | code)` · scanners: " +
 		(.scan.scanners | to_entries | map("\(.key) \(if .value == "ok" then "✅" elif .value == "skipped" then "–" else "❌ \(.value)" end)") | join(", ")) + "\n"
 	else "" end),
 	"**Total:** \(.counts | countline)\n",
 	(if .comparison then
 		"### Since the previous scan\n",
 		"**New:** \(.comparison.new_counts | countline)  \n**Fixed:** \(.comparison.fixed_counts | countline)\n",
+		(if (.comparison.not_completed | length) > 0 then
+			"⚠️ Not compared, did not complete this run: \(.comparison.not_completed | join(", ")). Its previous findings stay the baseline.\n"
+		else empty end),
+		(if (.comparison.no_baseline | length) > 0 then
+			"ℹ️ Not compared, no previous result to compare with: \(.comparison.no_baseline | join(", ")). This run sets the baseline.\n"
+		else empty end),
 		"#### New HIGH/CRITICAL\n", table([.comparison.new[] | select(.severity == "CRITICAL" or .severity == "HIGH")]; 30)
 	else "_No previous scan to compare with._\n" end),
 	"### All HIGH/CRITICAL\n", table([.findings[] | select(.severity == "CRITICAL" or .severity == "HIGH")]; 50)

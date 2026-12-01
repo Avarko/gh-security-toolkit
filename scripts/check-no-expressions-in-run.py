@@ -25,7 +25,11 @@ EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}")
 # "${\u200b{ inputs.notify_on }}" in notify/slack: invisible to this check
 # and to a reviewer, still an expression to the runner, which then refused to
 # load the action at all. Treated as findings wherever they appear.
-INVISIBLE = re.compile("[\u00ad\u180e\u200b-\u200f\u2060-\u2064\ufeff]")
+# Variation selectors (U+FE0F) are left out: every emoji like the warning
+# sign carries one.
+INVISIBLE = re.compile(
+    "[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069"
+    "\ufeff\U000e0000-\U000e007f]")
 
 
 def run_blocks(lines):

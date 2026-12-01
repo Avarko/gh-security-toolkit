@@ -222,6 +222,16 @@ jobs:
           jq '.comparison' "$dir/findings.json"
           [ "$(jq -c '[.comparison.new[].id]' "$dir/findings.json")" = '["CVE-2000-0003"]' ] || { echo "::error::wrong new findings"; exit 1; }
           [ "$(jq -c '[.comparison.fixed[].id]' "$dir/findings.json")" = '["CVE-2000-0002"]' ] || { echo "::error::wrong fixed findings"; exit 1; }
+          grep -qF 'did not complete this run: semgrep' "$dir/FINDINGS.md" || { echo "::error::FINDINGS.md does not say semgrep was not compared"; exit 1; }
+          # Semgrep completes again: r.old was carried as its baseline, so
+          # only what appeared meanwhile is new.
+          next="$RUNNER_TEMP/scan-next"; mkdir -p "$next"
+          cp "$CUR/trivy-fs.json" "$next/"
+          jq -n '{results: [{check_id: "r.old", path: "o.java", start: {line: 1}, extra: {severity: "ERROR", message: "m"}},
+                            {check_id: "r.new", path: "n.java", start: {line: 1}, extra: {severity: "ERROR", message: "m"}}]}' > "$next/semgrep.json"
+          jq -n '{scanners: {fs: {status: "ok"}, config: {status: "skipped"}, image: {status: "skipped"}, semgrep: {status: "ok"}}}' > "$next/manifest.json"
+          ./actions/findings/findings.sh "$next" "$dir/findings.json"
+          [ "$(jq -c '[.comparison.new[].id]' "$next/findings.json")" = '["r.new"]' ] || { echo "::error::after a failed run, wrong new findings"; jq .comparison "$next/findings.json"; exit 1; }
 
       - name: A file name cannot add lines to FINDINGS.md
         run: |
