@@ -16,9 +16,10 @@
 # Only scanners that completed are read and compared. A scanner that failed
 # or was skipped reports nothing (or a partial report), which read as a
 # result would turn all its previous findings into "fixed" and, next time,
-# into "new". Instead its previous findings are carried forward as its
-# baseline ("carried" in findings.json), so when it completes again, what
-# appeared meanwhile is new. A scanner with no baseline at all (newly
+# into "new". Instead the previous findings of a scanner that failed are
+# carried forward as its baseline ("carried" in findings.json), so when it
+# completes again, what appeared meanwhile is new. A skipped scanner was not
+# asked for, and its baseline is dropped. A scanner with no baseline (newly
 # enabled, or the channel's first scan) sets one and reports nothing as new.
 #
 # Usage: findings.sh <scan-output-dir> [previous-findings.json]
@@ -136,7 +137,11 @@ in_scanned() { case " ${scanned[*]} " in *" $1 "*) return 0 ;; esac; return 1; }
 				+ ($p.findings | map(.scanner)) | unique)) end) as $pbase |
 	(if $p == null then [] else $p.findings + ($p.carried // []) end) as $pall |
 	($scanned | map(select(. as $s | $pbase | index($s) != null))) as $both |
-	($pbase | map(select(. as $s | $scanned | index($s) == null))) as $carried_scanners |
+	# Failed this run, per the manifest: neither ok nor skipped.
+	(if $manifest == null then [] else
+		$manifest.scanners | to_entries
+		| map(select(.value.status != "ok" and .value.status != "skipped") | .key) end) as $failed |
+	($pbase | map(select(. as $s | $failed | index($s) != null))) as $carried_scanners |
 	def compared: select(.scanner as $s | $both | index($s) != null);
 	(if $p == null then null else ($pall | map(compared | .key)) end) as $prev_keys |
 	($all | map(.key)) as $keys |
@@ -163,7 +168,7 @@ in_scanned() { case " ${scanned[*]} " in *" $1 "*) return 0 ;; esac; return 1; }
 			($pall | map(compared | select(.key as $k | $keys | index($k) | not))) as $fixed |
 			{
 				compared_scanners: $both,
-				not_completed: $carried_scanners,
+				not_completed: $failed,
 				no_baseline: ($scanned | map(select(. as $s | $both | index($s) == null))),
 				previous: ($p.scan // null | if . == null then null else {commit, describe, run_url, finished_at} end),
 				new: $new, fixed: $fixed,
@@ -199,7 +204,7 @@ jq -r '
 		"### Since the previous scan\n",
 		"**New:** \(.comparison.new_counts | countline)  \n**Fixed:** \(.comparison.fixed_counts | countline)\n",
 		(if (.comparison.not_completed | length) > 0 then
-			"⚠️ Not compared, did not complete this run: \(.comparison.not_completed | join(", ")). Its previous findings stay the baseline.\n"
+			"⚠️ Not compared, failed this run: \(.comparison.not_completed | join(", ")). Previous findings, if any, stay the baseline.\n"
 		else empty end),
 		(if (.comparison.no_baseline | length) > 0 then
 			"ℹ️ Not compared, no previous result to compare with: \(.comparison.no_baseline | join(", ")). This run sets the baseline.\n"
