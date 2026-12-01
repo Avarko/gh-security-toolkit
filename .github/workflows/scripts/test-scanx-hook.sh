@@ -105,6 +105,7 @@ name=$'we ird\tname"\xc3\xa4.txt'
 printf 'GH = "%s"\n+++ b/fake\n' "$gh_token" >"$name"
 git add -- "$name"
 commit 1 "a file name git has to quote" -m weird
+expect_out "Commit blocked: 1 potential secret"
 git rm -q --cached -- "$name"
 rm -f -- "$name"
 
@@ -132,6 +133,7 @@ rm cfg
 echo "GH = \"$gh_token\"" >cfg
 git add cfg
 commit 1 "a symlink replaced by a file with a token" -m typechange
+expect_out "Github  cfg:1"
 rm -f cfg
 git checkout -q HEAD -- cfg
 
@@ -157,6 +159,7 @@ latin=$'caf\xe9.py'
 echo "GH = \"$gh_token\"" >"$latin"
 git add -- "$latin"
 commit 1 "a file name that is not UTF-8" -m latin1
+expect_out "Commit blocked: 1 potential secret"
 git rm -q --cached -- "$latin"
 rm -f -- "$latin"
 
@@ -235,8 +238,30 @@ mkdir -p vendored
 echo "GH = \"$gh_token\"" >vendored/lib.py
 git add .trufflehogignore vendored
 commit 0 "a pattern anchored inside a group" -m anchored
+expect_out "no secrets found"
 git rm -q -r --cached vendored
 rm -rf vendored
+
+# A pattern naming a directory leaves out what is below it, as in CI.
+cp ignore.saved .trufflehogignore
+echo '^fixtures$' >>.trufflehogignore
+mkdir -p fixtures/deep
+echo "GH = \"$gh_token\"" >fixtures/deep/t.py
+git add .trufflehogignore fixtures
+commit 0 "a pattern naming a directory" -m dirpattern
+git rm -q -r --cached fixtures
+rm -rf fixtures
+
+# An RE2-only failure is caught even when every staged file is ignored.
+cp ignore.saved .trufflehogignore
+echo 'local/(?!z)' >>.trufflehogignore
+mkdir -p local
+echo "x = 1" >local/more.env
+git add .trufflehogignore local/more.env
+commit 1 "an RE2-invalid pattern, only ignored files staged" -m onlyignored
+expect_out "invalid pattern"
+git rm -q --cached local/more.env
+rm -f local/more.env
 
 # An invalid pattern blocks rather than turning the hook off: one neither
 # takes, and one Python takes but TruffleHog's RE2 does not.

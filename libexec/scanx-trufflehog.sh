@@ -146,8 +146,9 @@ echo "🔍 Scanning $([ "$mode" = staged ] && echo "staged changes" || echo "$to
 rc=0
 if [ "$mode" = staged ]; then
 	# GIT_NO_LAZY_FETCH: in a partial clone a parent's blob may be missing,
-	# and fetching it during a commit is not wanted; the report script
-	# counts on fewer known values instead.
+	# and fetching it here is not wanted; the report script counts on fewer
+	# known values instead. (Rename detection in the git diff above may
+	# still fetch, as any git diff there would.)
 	# shellcheck disable=SC2086 # GHST_DOCKER_OPTS is a list of options
 	GIT_NO_LAZY_FETCH=1 git cat-file --batch <"$work/meta/objects" \
 		| "$GHST_DOCKER" run -i $GHST_DOCKER_OPTS \

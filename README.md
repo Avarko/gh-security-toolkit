@@ -139,7 +139,9 @@ Read from the repository root:
   `actions/scanner/trufflehog` reads in CI (from the release that adds it).
   A pattern must be valid both in RE2 and in Python's `re` (no lookaround,
   backreferences or `\p` classes); one that is not blocks the hook until it
-  is fixed.
+  is fixed. The hook matches with Python, CI with RE2: keep to the common
+  ground (`\w` and `\d` are Unicode in one and ASCII in the other,
+  `[[:alpha:]]` and `a{,3}` mean different things).
 - `.trivyignore` and `.semgrepignore`: read by Trivy and Semgrep directly.
   `.trivyignore.yaml` is read only when `trivy.yaml` names it with
   `ignorefile: .trivyignore.yaml` (see [Ignoring findings](#ignoring-findings-trivyignore)).

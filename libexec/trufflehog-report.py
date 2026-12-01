@@ -148,8 +148,15 @@ def results(proc):
         log = err.decode(errors="replace")
         if "could not create exclude rules" in log:
             # A pattern Python takes and TruffleHog's RE2 does not
-            # (lookaround, backreferences).
-            raise BadIgnore("TruffleHog (RE2) cannot compile one of its patterns")
+            # (lookaround, backreferences). Its log names the pattern, as
+            # the hook wrapped it.
+            m = re.search(r"can not compile regular expression:?\s*(.*?)(?:\"|$)", log, re.M)
+            which = m.group(1) if m else ""
+            # The log may escape the wrapper's backslash once or twice.
+            start_at = which.find("x00(?:")
+            if start_at >= 0 and which.endswith(")"):
+                which = which[start_at + len("x00(?:"):-1]
+            raise BadIgnore(f"RE2 cannot compile {safe(which)!r}" if which else "RE2 cannot compile one of them")
         lines = [l for l in log.splitlines(True) if '"level":"info' not in l and "info-0" not in l]
         sys.stderr.writelines(lines[-20:])
         raise Failed(f"TruffleHog failed (exit {proc.returncode})")
@@ -201,10 +208,26 @@ def scan_staged():
     # a parent's ignored file still holds values that are not new.
     work = "/tmp/scanx"
     patterns = [re.compile(p) for p in ignore_patterns()]
-    staged = [(n, s) for n, s, m, _, _, _ in sides[0]
-              if m not in (GITLINK, ABSENT) and not any(p.search(n) for p in patterns)]
+
+    def excluded(name):
+        # As TruffleHog does: a pattern matching a directory (^docs$)
+        # leaves out everything below it.
+        parts = name.split("/")
+        return any(p.search("/".join(parts[:i])) for i in range(1, len(parts) + 1) for p in patterns)
+
+    # TruffleHog still gets every pattern, made unable to match any path,
+    # so that one its RE2 cannot compile fails here as it would in CI and
+    # in a working tree scan.
+    with open("/tmp/exclude", "w") as g:
+        for pattern in patterns:
+            g.write(f"^\\x00(?:{pattern.pattern})\n")
+    staged = [(n, s) for n, s, m, _, _, _ in sides[0] if m not in (GITLINK, ABSENT) and not excluded(n)]
     if not staged:
-        # Only submodule pointers moved, or only deletions: nothing to read.
+        # Only submodule pointers moved, deletions, or ignored files:
+        # nothing to read. The patterns are still checked, on nothing.
+        if patterns:
+            os.makedirs(f"{work}/empty", exist_ok=True)
+            results(start(f"{work}/empty", "/tmp/exclude"))
         return []
     write_tree(f"{work}/n", staged, objects)
     changed = []
@@ -212,12 +235,6 @@ def scan_staged():
         base = [(o, s) for _, _, _, o, s, m in side if m not in (GITLINK, ABSENT)]
         write_tree(f"{work}/b{j}", base, objects, required=False)
         changed.append({norm(n) for n, *_ in side})
-    # TruffleHog still gets every pattern, made unable to match any path,
-    # so that one its RE2 cannot compile fails here as it would in CI and
-    # in a working tree scan.
-    with open("/tmp/exclude", "w") as g:
-        for pattern in patterns:
-            g.write(f"^\\x00(?:{pattern.pattern})\n")
     known, new = set(), []
     for r in results(start(work, "/tmp/exclude")):
         top, _, rest = location(r)[0].partition("/")
