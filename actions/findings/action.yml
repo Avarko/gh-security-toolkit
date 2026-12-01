@@ -99,10 +99,11 @@ runs:
           # nothing else: security-scan's 20261130T120000Z, or run id and
           # attempt as in the README. That leaves out "nightly-master-..."
           # for "nightly" and "pr-123-..." for "pr"; the channel recorded in
-          # findings.json settles the rest. awk, not head: head exits early,
-          # and under pipefail that fails the step.
+          # findings.json settles the rest. Digits spelled out: older mawk
+          # has no {n}. awk, not head: head exits early, and under pipefail
+          # that fails the step.
           tags=$(printf '%s\n' "$listing" \
-            | awk -F'\t' -v p="$prefix" 'index($2, p) == 1 && substr($2, length(p) + 1) ~ /^([0-9]{8}T[0-9]{6}Z|[0-9]+-[0-9]+)$/ && $3 == "true"' \
+            | awk -F'\t' -v p="$prefix" 'index($2, p) == 1 && substr($2, length(p) + 1) ~ /^([0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z|[0-9]+-[0-9]+)$/ && $3 == "true"' \
             | sort -r | cut -f2 | awk 'NR <= 20')
           while IFS= read -r tag; do
             [ -n "$tag" ] || continue

@@ -140,7 +140,12 @@ in_scanned() { case " ${scanned[*]} " in *" $1 "*) return 0 ;; esac; return 1; }
 	# Failed this run, per the manifest: neither ok nor skipped.
 	(if $manifest == null then [] else
 		$manifest.scanners | to_entries
-		| map(select(.value.status != "ok" and .value.status != "skipped") | .key) end) as $failed |
+		| map(select(.value.status != "ok" and .value.status != "skipped") | .key) end
+	# TruffleHog is not in the manifest. Its action writes no report when the
+	# scan fails, so a report missing after one that was there counts as a
+	# failure; a channel that stops running it keeps seeing it listed.
+	+ (if ($scanned | index("trufflehog")) == null and ($pbase | index("trufflehog")) != null
+		then ["trufflehog"] else [] end)) as $failed |
 	($pbase | map(select(. as $s | $failed | index($s) != null))) as $carried_scanners |
 	def compared: select(.scanner as $s | $both | index($s) != null);
 	(if $p == null then null else ($pall | map(compared | .key)) end) as $prev_keys |
