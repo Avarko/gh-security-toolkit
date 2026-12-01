@@ -66,7 +66,10 @@ scanx scan trivy config             # IaC misconfigurations
 scanx scan trivy img my-app:local   # a local Docker image
 scanx scan trivy artifact build/libs/app.jar
 scanx scan semgrep                  # SAST; needs network for semgrep.dev rulesets
+scanx scan trufflehog               # secrets in the working tree (TruffleHog)
+scanx scan trufflehog staged        # secrets in what the next commit would add
 
+scanx hook install | uninstall      # pre-commit hook: block commits that add secrets
 scanx db update | status | clean    # shared vulnerability database cache
 scanx provenance                    # what a scan here would run
 scanx update                        # update scanx now (scans already do it first)
@@ -85,6 +88,7 @@ Trailing `NAME=value` arguments are passed to make, e.g.
 | `SCANX_OFFLINE=1` | No network: no update checks or image pulls, Semgrep skipped (same as `GHST_OFFLINE=1`) |
 | `SCANX_NO_PROGRESS=1` | Never redraw a progress line on stderr (same as `--no-progress`); without it one appears only when stderr is a terminal |
 | `SCANX_MAKE` | GNU make binary to use (default `make`) |
+| `SCANX_HOOK_STRICT=1` | The pre-commit hook blocks the commit when it cannot scan (Docker not running, no image), instead of warning |
 | `SCANX_BIN_DIR` | Link directory for `install.sh` / `uninstall.sh` |
 
 Scan results are the only thing on stdout; progress, provenance and warnings go
@@ -130,11 +134,72 @@ Read from the repository root:
   to Trivy as `--config`. Trivy itself would only find `trivy.yaml`.
 - `.semgrep.yaml` or `.semgrep.yml`: when present, `scanx` runs Semgrep with
   it instead of the registry rulesets. Semgrep does not pick it up by itself.
+- `.trufflehogignore`: regexes, one per line, against the path from the
+  repository root; files TruffleHog skips. The same file
+  `actions/scanner/trufflehog` reads in CI.
 - `.trivyignore` and `.semgrepignore`: read by Trivy and Semgrep directly.
   `.trivyignore.yaml` is read only when `trivy.yaml` names it with
   `ignorefile: .trivyignore.yaml` (see [Ignoring findings](#ignoring-findings-trivyignore)).
 
 See [Ignore CVEs](#ignore-cves).
+
+### Secrets: pre-commit hook
+
+A secret that reaches a pushed commit stays in the history, and the only fix
+is rotating it. The hook stops it before the commit is made:
+
+```bash
+cd my-repo
+scanx hook install      # writes .git/hooks/pre-commit
+```
+
+Each `git commit` then runs TruffleHog from the scanner image on what is
+staged, and refuses the commit when a line it adds looks like a secret:
+
+```text
+🔑 TruffleHog: 2 potential secret(s) in the staged changes (values not shown):
+   AWS  config/app.properties:4
+   SlackWebhook  scripts/notify.py:12
+
+⛔ Commit blocked: 2 potential secret(s) in the staged changes (listed above).
+```
+
+- **What is scanned:** the staged version of each added, copied, modified or
+  renamed file, which is what the commit will contain, whatever the working
+  tree has. Files are scanned whole, but only findings on lines the commit adds
+  count: a secret already in `HEAD` is for `scanx scan trufflehog` and CI.
+  A binary file counts whole.
+- **Nothing leaves the machine:** the container has no network and TruffleHog
+  runs with `--no-verification`, which would otherwise send each candidate to
+  the service it belongs to. Its raw output, which holds the values, stays in
+  the container; the output and `.scanx/trufflehog-staged.json` name the
+  detector, file and line only.
+- **Not a secret:** add `# trufflehog:ignore` to the line (any comment syntax),
+  or the path to `.trufflehogignore` with a reason. `git commit --no-verify`
+  skips the hook once.
+- **When it cannot scan** (Docker not running, no image and no network), it
+  warns and lets the commit through; CI scans the change again.
+  `SCANX_HOOK_STRICT=1` makes it block instead.
+- **Speed:** about 3-5 seconds per commit, mostly TruffleHog starting up. The
+  hook does not update scanx first; the image is checked once a day.
+- **Hook managers:** `scanx hook install` leaves an existing `pre-commit` hook
+  alone and does nothing when `core.hooksPath` is set (husky, lefthook). Call
+  `scanx hook pre-commit` from those instead; it exits non-zero to block. For
+  the [pre-commit](https://pre-commit.com) framework:
+
+  ```yaml
+  - repo: local
+    hooks:
+      - id: scanx-trufflehog
+        name: secrets (scanx, TruffleHog)
+        entry: scanx hook pre-commit
+        language: system
+        pass_filenames: false
+  ```
+
+The hook is a per-clone opt-in: `.git/hooks` is not committed, so each
+developer installs it once per repository. Developers without scanx are not
+affected.
 
 ### Staying current
 

@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+#
+# End-to-end test of `scanx hook` and `scanx scan trufflehog`: a throwaway
+# repository, the hook installed, and commits with fake secrets in it.
+#
+# Usage: test-scanx-hook.sh <toolkit checkout>
+#
+# The fake secrets are put together at run time, so this file has none a
+# scanner (or GitHub's push protection) would find. None was ever valid.
+
+set -uo pipefail
+
+toolkit=$(cd "$1" && pwd -P)
+export PATH="$toolkit/bin:$PATH"
+# Under $HOME, which Docker can mount everywhere this runs.
+repo=$HOME/.cache/scanx-hook-test/repo
+out=$HOME/.cache/scanx-hook-test/out.txt
+rm -rf "$repo"
+mkdir -p "$repo"
+cd "$repo" || exit 1
+git init -q -b main
+git config user.email test@example.invalid
+git config user.name test
+git config commit.gpgsign false
+
+gh_token="ghp_""wWPw5k4aXcaT4fNP0UcnZwJUVFk6LO0pINUx"
+aws_id="AKIA""QYLPMN5HHHFPZAM2"
+aws_secret="1tUm636uS1yOEcfP5pvf""qJ/ml36mF7AkyHsEU0IU"
+pg_url="postgres://app:Pr0dPassw0rd""Xyz@db.internal:5432/app"
+values=("$gh_token" "$aws_secret" "Pr0dPassw0rdXyz" "BEGIN RSA PRIVATE")
+
+failures=0
+fail() {
+	echo "::error::$*"
+	sed 's/^/    | /' "$out"
+	failures=$((failures + 1))
+}
+# commit <expected exit> <description> [git commit args...]
+commit() {
+	local want=$1 what=$2
+	shift 2
+	git commit -q "$@" >"$out" 2>&1
+	local got=$?
+	echo "--- $what: exit $got"
+	[ "$got" = "$want" ] || fail "$what: expected exit $want, got $got"
+	for v in "${values[@]}"; do
+		if grep -qF -- "$v" "$out"; then fail "$what: a secret value reached the output"; fi
+	done
+}
+expect_out() {
+	grep -qF -- "$1" "$out" || fail "expected in the output: $1"
+}
+
+scanx hook install || fail "scanx hook install failed"
+grep -qF "scanx hook install" .git/hooks/pre-commit || fail "no hook written"
+
+echo "# app" >README.md
+git add README.md
+commit 0 "clean first commit" -m init
+expect_out "no secrets found"
+
+echo "GH = \"$gh_token\"" >first.py
+git add first.py
+commit 1 "a token" -m token
+expect_out "Github  first.py:1"
+expect_out "Commit blocked: 1 potential secret"
+git rm -q --cached first.py
+rm -f first.py
+
+printf 'aws.accessKeyId=%s\naws.secretAccessKey=%s\n' "$aws_id" "$aws_secret" >app.properties
+openssl genrsa 2048 2>/dev/null >deploy_key
+git add app.properties deploy_key
+# The working tree no longer has them; the index, which is what is
+# committed, still does.
+: >app.properties
+commit 1 "AWS key and private key, staged only" -m keys
+expect_out "AWS  app.properties:1"
+expect_out "PrivateKey  deploy_key:1"
+git reset -q
+rm -f app.properties deploy_key
+
+echo "GH = \"$gh_token\"  # trufflehog:ignore" >ignored.py
+mkdir -p local
+echo "url=$pg_url" >local/dev.env
+printf '%s\n' '# local only' '^local/' >.trufflehogignore
+git add ignored.py local .trufflehogignore
+commit 0 "inline ignore and .trufflehogignore" -m ignores
+
+echo "url=$pg_url" >legacy.env
+git add legacy.env
+git commit -q --no-verify -m "an old secret, committed past the hook"
+echo "debug=true" >>legacy.env
+commit 0 "a line added to a file with an old secret" -am touch
+
+echo "url2=${pg_url/app:/svc:}" >>legacy.env
+commit 1 "a secret added with commit -a" -am more
+expect_out "legacy.env:3"
+git checkout -q legacy.env
+
+name=$'we ird\tname"\xc3\xa4.txt'
+printf 'GH = "%s"\n+++ b/fake\n' "$gh_token" >"$name"
+git add -- "$name"
+commit 1 "a file name git has to quote" -m weird
+git rm -q --cached -- "$name"
+rm -f -- "$name"
+
+git mv legacy.env renamed.env
+commit 0 "a rename adds nothing" -m rename
+
+echo "y=2" >y.txt
+git add y.txt
+__GHST_DOCKER_CMD=/nonexistent/docker commit 0 "no Docker: warns, commits" -m nodocker
+expect_out "could NOT be scanned"
+echo "z=3" >z.txt
+git add z.txt
+SCANX_HOOK_STRICT=1 __GHST_DOCKER_CMD=/nonexistent/docker commit 1 "no Docker, strict: blocks" -m strict
+git reset -q
+
+echo "--- scanx scan trufflehog (working tree)"
+scanx scan trufflehog >"$out" 2>&1
+rc=$?
+[ "$rc" = 2 ] || fail "working tree scan: expected exit 2, got $rc"
+expect_out "Postgres  renamed.env:1"
+grep -q '"findings_count": 1,' .scanx/trufflehog.json || fail "working tree report: wrong count"
+
+if find "$HOME/.cache/gh-security-toolkit/scratch" -mindepth 1 2>/dev/null | grep -q .; then
+	fail "scratch files were left behind"
+fi
+for v in "${values[@]}"; do
+	if grep -rqF -- "$v" .scanx; then fail "a secret value reached .scanx/"; fi
+done
+
+scanx hook uninstall || fail "scanx hook uninstall failed"
+[ ! -e .git/hooks/pre-commit ] || fail "hook still there"
+
+printf '#!/bin/sh\nexit 0\n' >.git/hooks/pre-commit
+if scanx hook install >"$out" 2>&1; then fail "a hook not scanx's was overwritten"; fi
+grep -q 'exit 0' .git/hooks/pre-commit || fail "the existing hook was changed"
+
+if [ "$failures" -gt 0 ]; then
+	echo "::error::$failures check(s) failed"
+	exit 1
+fi
+echo "✅ all checks passed"

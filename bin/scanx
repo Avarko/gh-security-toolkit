@@ -28,6 +28,14 @@ Scans (run in the current directory):
   scanx scan trivy img <image>       A local Docker image (name:tag)
   scanx scan trivy artifact <path>   A built artifact (jar, war, ear, directory)
   scanx scan semgrep                 Code (SAST); needs network for semgrep.dev rulesets
+  scanx scan trufflehog              Secrets in the working tree (TruffleHog)
+  scanx scan trufflehog staged       Secrets in what the next commit would add
+
+Git hook (secrets, before they are committed):
+  scanx hook install                 Install a pre-commit hook in this repository
+  scanx hook uninstall               Remove it
+  scanx hook pre-commit              What the hook runs; for pre-commit, husky,
+                                     lefthook or a hook of your own
 
 Vulnerability database:
   scanx db update | status | clean
@@ -51,13 +59,15 @@ Environment:
   GHST_SCAN_PARALLEL=0               scanx scan runs its scans one after another
                                      instead of side by side
   SCANX_MAKE=gmake                   GNU make to use (macOS ships make 3.81)
+  SCANX_HOOK_STRICT=1                The hook blocks the commit when it cannot scan
+                                     (no Docker, no image) instead of warning
 
 Trailing NAME=value arguments are passed to make, e.g.
   scanx scan trivy fs __GHST_TRIVY_TIMEOUT=10m
 
 Project configuration is read from the repository root: trivy.yaml,
 .trivyignore (or .trivyignore.yaml when trivy.yaml names it as ignorefile),
-.semgrep.yaml, .semgrepignore.
+.semgrep.yaml, .semgrepignore, .trufflehogignore.
 EOF
 }
 
@@ -246,6 +256,132 @@ self_update() {
 	SCANX_UPDATED=1 SCANX_NO_PROGRESS=${SCANX_NO_PROGRESS:-0} exec "$SCANX_HOME/bin/scanx" "$@"
 }
 
+# ---- Git hook ---------------------------------------------------------------
+#
+# A pre-commit hook that scans what is about to be committed for secrets. A
+# secret that reaches a pushed commit stays in the history: the only fix then
+# is rotating it. Caught here it never leaves the machine.
+#
+# Findings block the commit. Not being able to scan -- Docker not running, no
+# image and no network -- warns and lets the commit through, unless
+# SCANX_HOOK_STRICT=1: a hook that blocks every commit while Docker is down
+# gets uninstalled, and CI scans the same changes again. `git commit
+# --no-verify` skips the hook once, for a finding that is not a secret and
+# cannot take a `# trufflehog:ignore` comment.
+
+HOOK_MARKER="# Installed by 'scanx hook install' (gh-security-toolkit)."
+
+hooks_dir() {
+	git rev-parse --is-inside-work-tree >/dev/null 2>&1 || die "not inside a git working tree"
+	if hp=$(git config core.hooksPath 2>/dev/null) && [ -n "$hp" ]; then
+		echo "core.hooksPath"
+		return 0
+	fi
+	git rev-parse --path-format=absolute --git-path hooks
+}
+
+hook_install() {
+	dir=$(hooks_dir)
+	if [ "$dir" = core.hooksPath ]; then
+		echo "scanx: this repository's hooks are in $(git config core.hooksPath), set by core.hooksPath --" >&2
+		echo "   managed by a hook tool (husky, lefthook, ...). Add this to its pre-commit hook instead:" >&2
+		echo "     scanx hook pre-commit" >&2
+		return 2
+	fi
+	hook=$dir/pre-commit
+	if [ -e "$hook" ] && ! grep -qF "$HOOK_MARKER" "$hook" 2>/dev/null; then
+		echo "scanx: $hook already exists and is not scanx's; it was left as it is." >&2
+		echo "   Add this line to it to scan staged changes for secrets:" >&2
+		echo "     scanx hook pre-commit || exit \$?" >&2
+		return 2
+	fi
+	mkdir -p "$dir"
+	# Git GUIs (IntelliJ, Fork, SourceTree) start hooks with a PATH that may
+	# not have ~/.local/bin or Homebrew's docker in it: this scanx is named by
+	# its path as a fallback, and the usual Docker locations are added.
+	cat >"$hook" <<EOF
+#!/bin/sh
+$HOOK_MARKER
+# Scans the staged changes for secrets with TruffleHog, from the toolkit's
+# scanner image, before they are committed. Skip once: git commit --no-verify.
+# Remove: scanx hook uninstall.
+PATH=\$PATH:/usr/local/bin:/opt/homebrew/bin:\$HOME/.local/bin
+export PATH
+scanx=\$(command -v scanx 2>/dev/null) || scanx='$SCANX_HOME/bin/scanx'
+if [ ! -x "\$scanx" ]; then
+	echo "⚠️  scanx not found: staged changes NOT scanned for secrets (scanx hook uninstall to drop this hook)" >&2
+	exit 0
+fi
+exec "\$scanx" hook pre-commit
+EOF
+	chmod 0755 "$hook"
+	echo "✅ Installed $hook" >&2
+	echo "   Each commit's staged changes are now scanned for secrets. Try it: scanx hook pre-commit" >&2
+}
+
+hook_uninstall() {
+	dir=$(hooks_dir)
+	[ "$dir" != core.hooksPath ] || die "hooks are in core.hooksPath ($(git config core.hooksPath)); remove 'scanx hook pre-commit' from there"
+	hook=$dir/pre-commit
+	if [ ! -e "$hook" ]; then
+		echo "scanx: no pre-commit hook here" >&2
+		return 0
+	fi
+	grep -qF "$HOOK_MARKER" "$hook" || die "$hook is not scanx's; it was left as it is"
+	rm -f "$hook"
+	echo "✅ Removed $hook" >&2
+}
+
+hook_pre_commit() {
+	top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not inside a git working tree"
+	cd "$top" || die "cannot enter $top"
+	strict=${SCANX_HOOK_STRICT:-0}
+	# No update check of scanx itself before a commit: that is a git fetch.
+	# The image is still checked once a day, by the Makefile.
+	# The report lands where the Makefile puts it: .scanx/, or a directory
+	# under the cache when that cannot be written. Any earlier one is removed
+	# first, so a scan that never started cannot be read from it.
+	fallback="$HOME/.cache/gh-security-toolkit/reports/$(printf %s "$top" | cksum | cut -d' ' -f1)"
+	rm -f "$top/.scanx/trufflehog-staged.json" "$fallback/trufflehog-staged.json"
+	report=""
+	if command -v "${SCANX_MAKE:-make}" >/dev/null 2>&1; then
+		"${SCANX_MAKE:-make}" --no-print-directory -s -f "$MAKEFILE" SCANX_HOME="$SCANX_HOME" \
+			PWD="$top" GHST_PROGRESS=0 __GHST_TRUFFLEHOG_FINDINGS_EXIT=0 sec/scan/trufflehog/staged \
+			&& rc=0 || rc=$?
+	else
+		echo "scanx: '${SCANX_MAKE:-make}' not found (set SCANX_MAKE to GNU make)" >&2
+		rc=127
+	fi
+	for d in "$top/.scanx" "$fallback"; do
+		if [ -f "$d/trufflehog-staged.json" ]; then
+			report=$d/trufflehog-staged.json
+			break
+		fi
+	done
+	count=""
+	[ -n "$report" ] && count=$(sed -n 's/^  "findings_count": \([0-9][0-9]*\),$/\1/p' "$report")
+	if [ "$rc" -eq 0 ] && [ "$count" = 0 ]; then
+		return 0
+	fi
+	if [ -n "$count" ] && [ "$count" -gt 0 ]; then
+		echo "" >&2
+		echo "⛔ Commit blocked: $count potential secret(s) in the staged changes (listed above)." >&2
+		echo "   A real secret: unstage it and keep it out of the repository (environment, secret store)." >&2
+		echo "   If it was ever pushed or shared, rotate it." >&2
+		echo "   Not a secret: add '# trufflehog:ignore' to the line, or the path to .trufflehogignore" >&2
+		echo "   with a reason. To commit anyway, once: git commit --no-verify" >&2
+		return 1
+	fi
+	if [ "$strict" = 1 ]; then
+		echo "⛔ Commit blocked: the staged changes could not be scanned for secrets (see above)." >&2
+		echo "   SCANX_HOOK_STRICT=1 is set. To commit anyway, once: git commit --no-verify" >&2
+		return 1
+	fi
+	echo "⚠️  The staged changes could NOT be scanned for secrets (see above); committing anyway." >&2
+	echo "   Is Docker running? SCANX_HOOK_STRICT=1 makes this block the commit." >&2
+	return 0
+}
+
 # The sec/ target, and any NAME=value make needs for it, from the subcommand.
 target=""
 set_target_args=""
@@ -296,6 +432,18 @@ case $cmd in
 			shift
 			case $sub in
 				semgrep) target=sec/scan/semgrep ;;
+				trufflehog)
+					target=sec/scan/trufflehog
+					if [ $# -gt 0 ] && [ "$1" = staged ]; then
+						target=sec/scan/trufflehog/staged
+						shift
+						# Staged changes are the repository's, wherever in it
+						# this was started; the report goes to its root.
+						top=$(git rev-parse --show-toplevel 2>/dev/null) \
+							|| die "scanx scan trufflehog staged: not inside a git working tree"
+						cd "$top" || die "cannot enter $top"
+					fi
+					;;
 				trivy)
 					[ $# -gt 0 ] || die "usage: scanx scan trivy fs|config|img <image>|artifact <path>"
 					kind=$1
@@ -320,7 +468,7 @@ case $cmd in
 						*) die "unknown trivy scan '$kind' (fs, config, img, artifact)" ;;
 					esac
 					;;
-				*) die "unknown scan '$sub' (trivy, semgrep)" ;;
+				*) die "unknown scan '$sub' (trivy, semgrep, trufflehog)" ;;
 			esac
 		fi
 		;;
@@ -331,6 +479,19 @@ case $cmd in
 			*) die "unknown db command '$1' (update, status, clean)" ;;
 		esac
 		shift
+		;;
+	hook)
+		[ $# -gt 0 ] || die "usage: scanx hook install|uninstall|pre-commit"
+		sub=$1
+		shift
+		[ $# -eq 0 ] || die "unexpected argument '$1' after 'scanx hook $sub'"
+		case $sub in
+			install) hook_install ;;
+			uninstall) hook_uninstall ;;
+			pre-commit) hook_pre_commit ;;
+			*) die "unknown hook command '$sub' (install, uninstall, pre-commit)" ;;
+		esac
+		exit $?
 		;;
 	provenance) target=sec/provenance ;;
 	clean) target=sec/scan/clean ;;

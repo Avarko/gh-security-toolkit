@@ -1323,6 +1323,39 @@ sec/scan/semgrep: $(__GHST_SEMGREP_PREREQ) # Scan code with Semgrep (uses .semgr
 	exit $$rc
 
 # ============================================================================
+# TruffleHog (secrets)
+# ============================================================================
+
+# Secrets with TruffleHog, from the same image: the working tree as on disk,
+# or what is staged for the next commit (the pre-commit hook, scanx hook).
+# The work is in libexec/scanx-trufflehog.sh, so these need scanx: an include
+# has no toolkit clone to run it from.
+#
+# Air-gapped like every scan, and never verified: verifying a secret means
+# sending it to the service it belongs to. TruffleHog's raw output holds the
+# secrets in full and stays inside the container; the report in .scanx/ has
+# the detector, file and line only. Findings exit 2, like a Trivy exit-code.
+__GHST_TRUFFLEHOG_FINDINGS_EXIT ?= 1
+__GHST_TRUFFLEHOG_DOCKER_OPTS = --rm --network=none $(__GHST_HARDEN_OPTS) $(__GHST_USER_OPTS) \
+	$(if $(__GHST_PLATFORM),--platform=$(__GHST_PLATFORM),) $(__GHST_RUN_LABEL)
+__GHST_TRUFFLEHOG = @if [ -z "$(SCANX_HOME)" ]; then \
+		echo "❌ The TruffleHog scans need scanx (see the toolkit README), not a Makefile include." >&2; \
+		exit 2; \
+	fi; \
+	GHST_DOCKER="$(__GHST_DOCKER_CMD)" GHST_IMAGE="$(__GHST_IMAGE)" \
+	GHST_DOCKER_OPTS="$(__GHST_TRUFFLEHOG_DOCKER_OPTS)" GHST_REPORT_OUT="$(__GHST_REPORT_OUT)" \
+	GHST_FINDINGS_EXIT="$(__GHST_TRUFFLEHOG_FINDINGS_EXIT)" \
+	SCANX_HOME="$(SCANX_HOME)" sh "$(SCANX_HOME)/libexec/scanx-trufflehog.sh"
+
+.PHONY: sec/scan/trufflehog
+sec/scan/trufflehog: $(__GHST_SEMGREP_PREREQ) # Scan the working tree for secrets with TruffleHog (uses .trufflehogignore)
+	$(__GHST_TRUFFLEHOG) tree
+
+.PHONY: sec/scan/trufflehog/staged
+sec/scan/trufflehog/staged: $(__GHST_SEMGREP_PREREQ) # Scan staged changes for secrets, as the pre-commit hook does
+	$(__GHST_TRUFFLEHOG) staged
+
+# ============================================================================
 # Combined Scans
 # ============================================================================
 
