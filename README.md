@@ -136,8 +136,10 @@ Read from the repository root:
   it instead of the registry rulesets. Semgrep does not pick it up by itself.
 - `.trufflehogignore`: regexes, one per line, against the path from the
   repository root; files TruffleHog skips. The same file the reworked
-  `actions/scanner/trufflehog` reads in CI. A pattern that is not a valid
-  regular expression blocks the hook until it is fixed.
+  `actions/scanner/trufflehog` reads in CI (from the release that adds it).
+  A pattern must be valid both in RE2 and in Python's `re` (no lookaround,
+  backreferences or `\p` classes); one that is not blocks the hook until it
+  is fixed.
 - `.trivyignore` and `.semgrepignore`: read by Trivy and Semgrep directly.
   `.trivyignore.yaml` is read only when `trivy.yaml` names it with
   `ignorefile: .trivyignore.yaml` (see [Ignoring findings](#ignoring-findings-trivyignore)).
@@ -170,10 +172,11 @@ secret:
   renamed or retyped file, as git stores it (no smudge or line-ending
   filters), which is what the commit will contain, whatever the working tree
   has. The previous version of each is scanned too, and a finding counts only
-  when its value is new: a secret already in `HEAD` is for
-  `scanx scan trufflehog` and CI, but a rotated one is new even when its
-  line, such as an AWS key ID, is not. In a merge, what either branch already
-  had does not count.
+  when its value is not already there: a secret already in a file the commit
+  changes, renames or deletes is for `scanx scan trufflehog` and CI, but a
+  rotated one is new even when its line, such as an AWS key ID, is not. A
+  value copied from a file the commit does not touch counts as new. In a
+  merge, what either branch already had does not count.
 - **Nothing leaves the machine, or reaches its disk:** the files go to the
   container on stdin, the container has no network, and TruffleHog runs with
   `--no-verification`, which would otherwise send each candidate to the

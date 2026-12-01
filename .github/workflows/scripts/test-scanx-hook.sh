@@ -29,6 +29,10 @@ aws_secret="1tUm636uS1yOEcfP5pvf""qJ/ml36mF7AkyHsEU0IU"
 pg_url="postgres://app:Pr0dPassw0rd""Xyz@db.internal:5432/app"
 values=("$gh_token" "$aws_secret" "Pr0dPassw0rdXyz" "BEGIN RSA PRIVATE")
 
+# Strict throughout: a scan that fails then blocks, so an "expect 0" case
+# cannot pass on a crash that only warned.
+export SCANX_HOOK_STRICT=1
+
 failures=0
 fail() {
 	echo "::error::$*"
@@ -220,20 +224,38 @@ echo 'n/' >>.trufflehogignore
 echo "GH = \"$gh_token\"" >token.py
 git add .trufflehogignore token.py
 commit 1 "an unanchored pattern does not hide other files" -m unanchored
+expect_out "token.py:1"
 git rm -q --cached token.py
 rm -f token.py
 
-# An invalid pattern blocks rather than turning the hook off.
-echo 'local/[' >>.trufflehogignore
-git add .trufflehogignore
-commit 1 "an invalid .trufflehogignore pattern" -m badignore
-expect_out "invalid pattern"
+# A pattern with ^ inside it means what it means for the repository.
+cp ignore.saved .trufflehogignore
+echo '(^|/)vendored/' >>.trufflehogignore
+mkdir -p vendored
+echo "GH = \"$gh_token\"" >vendored/lib.py
+git add .trufflehogignore vendored
+commit 0 "a pattern anchored inside a group" -m anchored
+git rm -q -r --cached vendored
+rm -rf vendored
+
+# An invalid pattern blocks rather than turning the hook off: one neither
+# takes, and one Python takes but TruffleHog's RE2 does not.
+for bad in 'local/[' 'local/(?!z)'; do
+	cp ignore.saved .trufflehogignore
+	echo "$bad" >>.trufflehogignore
+	echo "x = 1" >plain.txt
+	git add .trufflehogignore plain.txt
+	commit 1 "an invalid .trufflehogignore pattern: $bad" -m badignore
+	expect_out "invalid pattern"
+	git rm -q --cached plain.txt
+	rm -f plain.txt
+done
 mv ignore.saved .trufflehogignore
 git add .trufflehogignore
 
 echo "y=2" >y.txt
 git add y.txt
-__GHST_DOCKER_CMD=/nonexistent/docker commit 0 "no Docker: warns, commits" -m nodocker
+SCANX_HOOK_STRICT=0 __GHST_DOCKER_CMD=/nonexistent/docker commit 0 "no Docker: warns, commits" -m nodocker
 expect_out "could NOT be scanned"
 echo "z=3" >z.txt
 git add z.txt

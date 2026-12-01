@@ -37,8 +37,8 @@ import subprocess
 import sys
 
 ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
-NO_OBJECT = "0" * 40
 GITLINK = "160000"
+ABSENT = "000000"  # the mode of the side a file does not exist on
 TRUFFLEHOG = ["trufflehog", "filesystem", ".", "--json", "--no-update", "--no-verification",
               "--results=verified,unverified,unknown"]
 
@@ -117,12 +117,16 @@ def read_objects(stream):
             objects.add(sha)
 
 
-def write_tree(root, files, objects):
+def write_tree(root, files, objects, required=True):
     for name, sha in files:
         parts = name.split("/")
         if name.startswith("/") or ".." in parts or "" in parts:
             raise Failed(f"refusing an unexpected path from git: {name!r}")
         if sha not in objects:
+            if not required:
+                # A parent's version this clone does not have (a partial
+                # clone): fewer values known to be old, so more findings.
+                continue
             raise Failed(f"git did not send object {sha} ({name!r})")
         dest = os.path.join(root, name)
         os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -141,8 +145,12 @@ def results(proc):
     if proc.returncode != 0:
         # TruffleHog's log has no secrets in it, but only what went wrong
         # is wanted from it.
-        lines = [l for l in err.decode(errors="replace").splitlines(True)
-                 if '"level":"info' not in l and "info-0" not in l]
+        log = err.decode(errors="replace")
+        if "could not create exclude rules" in log:
+            # A pattern Python takes and TruffleHog's RE2 does not
+            # (lookaround, backreferences).
+            raise BadIgnore("TruffleHog (RE2) cannot compile one of its patterns")
+        lines = [l for l in log.splitlines(True) if '"level":"info' not in l and "info-0" not in l]
         sys.stderr.writelines(lines[-20:])
         raise Failed(f"TruffleHog failed (exit {proc.returncode})")
     found = []
@@ -187,28 +195,29 @@ def scan_staged():
     objects = read_objects(sys.stdin.buffer)
     # One TruffleHog run for the commit and its parents, each a directory
     # here: it starts slowly (UPX), and two runs side by side took twice as
-    # long. The project's patterns anchored at the root are anchored at
-    # each directory instead.
+    # long. .trufflehogignore is applied here, to the repository's paths,
+    # and only to the staged files: rewriting the patterns to match below
+    # each directory changed what some of them meant ((^|/)x, ^a|^b), and
+    # a parent's ignored file still holds values that are not new.
     work = "/tmp/scanx"
-    staged = [(n, s) for n, s, m, _, _, _ in sides[0] if m != GITLINK and s != NO_OBJECT]
+    patterns = [re.compile(p) for p in ignore_patterns()]
+    staged = [(n, s) for n, s, m, _, _, _ in sides[0]
+              if m not in (GITLINK, ABSENT) and not any(p.search(n) for p in patterns)]
     if not staged:
         # Only submodule pointers moved, or only deletions: nothing to read.
         return []
     write_tree(f"{work}/n", staged, objects)
     changed = []
     for j, side in enumerate(sides):
-        base = [(o, s) for _, _, _, o, s, m in side if m not in (GITLINK, "000000") and s != NO_OBJECT]
-        write_tree(f"{work}/b{j}", base, objects)
+        base = [(o, s) for _, _, _, o, s, m in side if m not in (GITLINK, ABSENT)]
+        write_tree(f"{work}/b{j}", base, objects, required=False)
         changed.append({norm(n) for n, *_ in side})
-    # Each pattern matched below the directory a tree is in, never across
-    # its name: "n/" must not exclude every staged file. A pattern written
-    # with ^ is anchored there; one without matches anywhere after it.
+    # TruffleHog still gets every pattern, made unable to match any path,
+    # so that one its RE2 cannot compile fails here as it would in CI and
+    # in a working tree scan.
     with open("/tmp/exclude", "w") as g:
-        for pattern in ignore_patterns():
-            if pattern.startswith("^"):
-                g.write(f"^[^/]+/(?:{pattern[1:]})\n")
-            else:
-                g.write(f"^[^/]+/.*(?:{pattern})\n")
+        for pattern in patterns:
+            g.write(f"^\\x00(?:{pattern.pattern})\n")
     known, new = set(), []
     for r in results(start(work, "/tmp/exclude")):
         top, _, rest = location(r)[0].partition("/")
@@ -238,7 +247,10 @@ def scan_staged():
 
 def ignore_patterns():
     """The project's patterns, each checked: an invalid one makes TruffleHog
-    fail, and a hook that cannot scan lets commits through."""
+    fail, and a hook that cannot scan lets commits through. Python's re and
+    TruffleHog's RE2 differ at the edges: a pattern only RE2 takes (\\pL,
+    \\Q...\\E) is refused here, one only Python takes (lookaround) by
+    TruffleHog; either blocks, with this message, until it is rewritten."""
     with open("/meta/exclude") as f:
         patterns = f.read().splitlines()
     for pattern in patterns:
@@ -269,7 +281,9 @@ def main(argv):
             ignore_patterns()
             found = results(start("/scan"))
     except BadIgnore as e:
-        print(f"❌ .trufflehogignore has a pattern that is not a regular expression: {e}", file=sys.stderr)
+        print(f"❌ .trufflehogignore has a pattern that cannot be used: {e}", file=sys.stderr)
+        print("   Patterns must be valid both in Python's re and in RE2 (no lookaround,"
+              " backreferences, \\p classes).", file=sys.stderr)
         with open(count_path, "w") as f:
             f.write("bad-ignore\n")
         return 2

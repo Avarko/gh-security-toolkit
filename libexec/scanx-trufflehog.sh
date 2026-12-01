@@ -116,7 +116,7 @@ else
 fi
 case $scan_mount$out$work in *:*) die "a path with ':' in it cannot be mounted by docker: $scan_mount $out $work" ;; esac
 
-# The project's ignore file, the one actions/scanner/trufflehog reads: regexes
+# The project's ignore file, the one the reworked actions/scanner/trufflehog reads: regexes
 # against the path from the repository root. Comments and blank lines are
 # dropped; TruffleHog would take them for patterns.
 {
@@ -145,8 +145,11 @@ exec "$py" -I /meta/trufflehog-report.py "$0" "/out/$1" /status/count
 echo "🔍 Scanning $([ "$mode" = staged ] && echo "staged changes" || echo "$top") for secrets with TruffleHog..." >&2
 rc=0
 if [ "$mode" = staged ]; then
+	# GIT_NO_LAZY_FETCH: in a partial clone a parent's blob may be missing,
+	# and fetching it during a commit is not wanted; the report script
+	# counts on fewer known values instead.
 	# shellcheck disable=SC2086 # GHST_DOCKER_OPTS is a list of options
-	git cat-file --batch <"$work/meta/objects" \
+	GIT_NO_LAZY_FETCH=1 git cat-file --batch <"$work/meta/objects" \
 		| "$GHST_DOCKER" run -i $GHST_DOCKER_OPTS \
 			-v "$work/meta":/meta:ro -v "$work/status":/status -v "$out":/out -w /tmp \
 			--entrypoint sh "$GHST_IMAGE" -c "$inner" staged "$report_name" || rc=$?
