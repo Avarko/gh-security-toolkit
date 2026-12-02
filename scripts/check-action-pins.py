@@ -43,6 +43,7 @@ when the network is down would have reported success on every finding above.
 """
 import atexit
 import glob
+import os
 import re
 import shutil
 import subprocess
@@ -64,10 +65,33 @@ class Unresolvable(Exception):
     """The lookup could not be made. Distinct from a pin being wrong."""
 
 
-def git(*args, cwd=None):
-    result = subprocess.run(
-        ["git", *args], capture_output=True, text=True, timeout=120, cwd=cwd
-    )
+class Unanswered(Unresolvable):
+    """GitHub did not answer at all, which says nothing about the pin."""
+
+
+def git(*args, cwd=None, attempts=3, timeout=30):
+    """Run git, retrying a call that hangs.
+
+    GitHub's git service now and then leaves a request open without answering.
+    One such ls-remote stalled the whole check for its 120-second timeout three
+    runs in a row on 2026-12-02, while the same call answered in under a second
+    on the next run. A short timeout with retries rides that out; a lookup that
+    times out every time is reported as unresolvable rather than as a crash.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            result = subprocess.run(
+                ["git", *args], capture_output=True, text=True, timeout=timeout,
+                cwd=cwd, stdin=subprocess.DEVNULL,
+                env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+            )
+            break
+        except subprocess.TimeoutExpired:
+            if attempt == attempts:
+                raise Unanswered(
+                    "git " + " ".join(args)
+                    + f": no answer in {timeout} s, {attempts} times"
+                )
     if result.returncode != 0:
         raise Unresolvable(
             "git " + " ".join(args) + ": " + (result.stderr.strip() or "failed")
@@ -111,16 +135,21 @@ def commit_for_tag(repo, tag):
     """
     key = ("tag", repo, tag)
     if key not in _cache:
-        out = git(
-            "ls-remote", "--tags", f"https://github.com/{repo}", tag, tag + "^{}"
-        )
+        # Every spelling of the version in one request: each spelling's result
+        # is cached, so the other one costs nothing when check_comment asks.
+        spellings = list(variants(tag))
+        patterns = [p for t in spellings for p in (t, t + "^{}")]
+        out = git("ls-remote", "--tags", f"https://github.com/{repo}", *patterns)
         refs = {}
         for line in out.splitlines():
             sha, _, name = line.partition("\t")
             refs[name.strip()] = sha.strip()
         # Peeled first: for an annotated tag it is the commit, and for a
         # lightweight one it does not exist and the ref itself already is.
-        _cache[key] = refs.get(f"refs/tags/{tag}^{{}}") or refs.get(f"refs/tags/{tag}")
+        for t in spellings:
+            _cache[("tag", repo, t)] = (
+                refs.get(f"refs/tags/{t}^{{}}") or refs.get(f"refs/tags/{t}")
+            )
     return _cache[key]
 
 
@@ -138,6 +167,8 @@ def commit_dates(repo, sha):
         try:
             git("fetch", "-q", "--depth=1", f"https://github.com/{repo}", sha,
                 cwd=scratch)
+        except Unanswered:
+            raise
         except Unresolvable:
             # A SHA the repository will not serve is a finding about the pin,
             # not a failure of the check: it is not a commit of that project.
