@@ -39,6 +39,7 @@ BUILD_PINS = {
     "crane": "google/go-containerregistry",
     "trufflehog": "trufflesecurity/trufflehog",
     "apko": "chainguard-dev/apko",
+    "upx": "upx/upx",
 }
 
 STABLE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")

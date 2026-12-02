@@ -29,7 +29,8 @@ was newest on build day without anyone looking.
 | Trivy (CI action) | `actions/scanner/trivy/action.yml` `version:` | must equal the image's; the script fails otherwise |
 | cosign | `int-manual-build-scanner-cli.yml` `ver_cosign` | version + sha256 per arch, Sigstore key |
 | crane | `int-manual-build-scanner-cli.yml` `ver_crane` | release tag, built from source with the job's Go (setup-go 1.27.x); module and dependencies checked against sum.golang.org |
-| TruffleHog | `int-manual-build-scanner-cli.yml` `ver_trufflehog` | version + sha256 per arch, signed checksums |
+| TruffleHog | `int-manual-build-scanner-cli.yml` `ver_trufflehog` | version + sha256 per arch, signed checksums; unpacked with UPX in the build, and the unpacked binary's sha256 per arch pinned too |
+| UPX (build only) | `int-manual-build-scanner-cli.yml` `ver_upx` | version + sha256 (upstream does not sign); a bump changes nothing if the unpacked TruffleHog hashes still match |
 | Semgrep (image) | `cli/semgrep/requirements.in`, locked into `cli/semgrep/requirements.txt` by `make image/semgrep-lock` | every Python package by version and wheel hashes, wheels only (`--require-hashes --only-binary`), the same set for both architectures |
 | Semgrep (CI action) | `actions/scanner/semgrep` `semgrep==` | must equal the image's; `check-semgrep-config.py` fails otherwise |
 | Python (image) | `cli/apko.yaml` `python-3.X-base`; the build workflow's `--python-version`/`--abi`/`#!`; `Makefile` `SEMGREP_PYTHON` | all must agree; `check-semgrep-config.py` fails otherwise |
@@ -50,10 +51,12 @@ Before proposing a bump, check the candidate rather than its changelog:
    HIGH,CRITICAL --ignore-unfixed` on the extracted binary, compared with the
    current pin. Newer is not automatically safer.
 3. **TruffleHog ships UPX-packed**, which hides its build info from both
-   `go version -m` and Trivy, so the image's self-check scan is blind to it.
-   Unpack a copy (`upx -d`, never running it) and check that like the
-   others. Trivy also skips a Go binary that is not executable: `chmod 0755`
-   the extracted files first, or every count comes back 0.
+   `go version -m` and Trivy. The build unpacks it, so the image's self-check
+   sees it, but a candidate has to be unpacked to be checked: `upx -d` with
+   the pinned `ver_upx` (never running the binary), then check it like the
+   others, and pin the unpacked file's sha256 per arch next to the tarball's.
+   Trivy also skips a Go binary that is not executable: `chmod 0755` the
+   extracted files first, or every count comes back 0.
 4. **Record why**: the comment next to each pin says what it was chosen over
    and which known highs it still carries. Update it with the hashes.
 
