@@ -38,9 +38,10 @@ token. It also answers more precisely -- refs/tags/X^{} is the commit an
 annotated tag peels to, which is the number a pin must match, and the API
 makes you ask for that in two steps and take the wrong one by default.
 
-In CI the requests are not anonymous: actions/checkout leaves its token in
-the workspace's git config as an http.extraheader, and ls-remote, run in the
-workspace, sends it. Adding a second Authorization header of our own makes
+In CI the ls-remote calls are not anonymous: actions/checkout includes its
+token into the workspace's git config as an http.extraheader, and ls-remote,
+run in the workspace, sends it. (The date fetches run in a scratch repository
+outside the workspace and stay anonymous.) Adding a second Authorization header of our own makes
 GitHub answer 400, which is why this script sets none.
 
 Anything it cannot resolve is an error, never a pass: a check that goes quiet
