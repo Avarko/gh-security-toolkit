@@ -392,8 +392,10 @@ scan itself still runs with `--network=none`.
 **Since removed altogether.** The target no longer mounts the socket: the host
 exports the image with `docker save` and Trivy scans that file with
 `trivy image --input`, the same findings without access to the Docker daemon.
-Every scanner container also runs `--read-only`, with `/tmp` as a tmpfs,
-`--cap-drop=ALL` and `--security-opt=no-new-privileges`.
+Every scanner container also runs `--read-only`, with `/tmp` as a tmpfs
+(for TruffleHog an anonymous volume removed with the container, so a large
+commit does not need the Docker VM's memory), `--cap-drop=ALL` and
+`--security-opt=no-new-privileges`.
 
 ---
 

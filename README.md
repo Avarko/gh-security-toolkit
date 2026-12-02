@@ -66,7 +66,10 @@ scanx scan trivy config             # IaC misconfigurations
 scanx scan trivy img my-app:local   # a local Docker image
 scanx scan trivy artifact build/libs/app.jar
 scanx scan semgrep                  # SAST; needs network for semgrep.dev rulesets
+scanx scan trufflehog               # secrets in the working tree (TruffleHog)
+scanx scan trufflehog staged        # secrets in what the next commit would add
 
+scanx hook install | uninstall      # pre-commit hook: block commits that add secrets
 scanx db update | status | clean    # shared vulnerability database cache
 scanx provenance                    # what a scan here would run
 scanx update                        # update scanx now (scans already do it first)
@@ -85,6 +88,7 @@ Trailing `NAME=value` arguments are passed to make, e.g.
 | `SCANX_OFFLINE=1` | No network: no update checks or image pulls, Semgrep skipped (same as `GHST_OFFLINE=1`) |
 | `SCANX_NO_PROGRESS=1` | Never redraw a progress line on stderr (same as `--no-progress`); without it one appears only when stderr is a terminal |
 | `SCANX_MAKE` | GNU make binary to use (default `make`) |
+| `SCANX_HOOK_STRICT=1` | The pre-commit hook blocks the commit when it cannot scan (Docker not running, no image), instead of warning |
 | `SCANX_BIN_DIR` | Link directory for `install.sh` / `uninstall.sh` |
 
 Scan results are the only thing on stdout; progress, provenance and warnings go
@@ -130,11 +134,90 @@ Read from the repository root:
   to Trivy as `--config`. Trivy itself would only find `trivy.yaml`.
 - `.semgrep.yaml` or `.semgrep.yml`: when present, `scanx` runs Semgrep with
   it instead of the registry rulesets. Semgrep does not pick it up by itself.
+- `.trufflehogignore`: regexes, one per line, against the path from the
+  repository root; files TruffleHog skips. The same file
+  `actions/scanner/trufflehog` reads in CI from v2.2.0 on.
+  A pattern must be valid both in RE2 and in Python's `re` (no lookaround,
+  backreferences or `\p` classes); one that is not blocks the hook until it
+  is fixed. The hook matches with Python, CI with RE2: keep to the common
+  ground (`\w` and `\d` are Unicode in one and ASCII in the other,
+  `[[:alpha:]]` and `a{,3}` mean different things).
 - `.trivyignore` and `.semgrepignore`: read by Trivy and Semgrep directly.
   `.trivyignore.yaml` is read only when `trivy.yaml` names it with
   `ignorefile: .trivyignore.yaml` (see [Ignoring findings](#ignoring-findings-trivyignore)).
 
 See [Ignore CVEs](#ignore-cves).
+
+### Secrets: pre-commit hook
+
+A secret that reaches a pushed commit stays in the history, and the only fix
+is rotating it. The hook stops it before the commit is made:
+
+```bash
+cd my-repo
+scanx hook install      # writes .git/hooks/pre-commit
+```
+
+Each `git commit` then runs TruffleHog from the scanner image on what is
+staged, and refuses the commit when it adds something that looks like a
+secret:
+
+```text
+🔑 TruffleHog: 2 potential secret(s) in the staged changes (values not shown):
+   AWS  config/app.properties:4
+   SlackWebhook  scripts/notify.py:12
+
+⛔ Commit blocked: 2 potential secret(s) in the staged changes (listed above).
+```
+
+- **What is scanned:** the staged version of each added, copied, modified,
+  renamed or retyped file, as git stores it (no smudge or line-ending
+  filters), which is what the commit will contain, whatever the working tree
+  has. The previous version of each is scanned too, and a finding counts only
+  when its value is not already there: a secret already in a file the commit
+  changes, renames or deletes is for `scanx scan trufflehog` and CI, but a
+  rotated one is new even when its line, such as an AWS key ID, is not. A
+  value copied from a file the commit does not touch counts as new. In a
+  merge, what either branch already had does not count.
+- **Nothing leaves the machine:** the files go to the container on stdin
+  (it writes them to a Docker volume removed with it), the container has no
+  network, and TruffleHog runs with
+  `--no-verification`, which would otherwise send each candidate to the
+  service it belongs to. Its raw output, which holds the values, stays in the
+  container; the output and `.scanx/trufflehog-staged.json` name the
+  detector, file and line only.
+- **Not a secret:** add `# trufflehog:ignore` to the line (any comment syntax),
+  or the path to `.trufflehogignore` with a reason (the staged version of it
+  is read). `git commit --no-verify` skips the hook once.
+- **When it cannot scan** (Docker not running, no image and no network), it
+  warns and lets the commit through. Only a CI that runs
+  `actions/scanner/trufflehog` scans the change again; `actions/security-scan`
+  does not run TruffleHog. `SCANX_HOOK_STRICT=1` makes the hook block instead.
+- **Speed:** about 2 seconds per commit on a GitHub runner, 4-6 on a laptop
+  with Docker in a VM, mostly TruffleHog starting up. The
+  hook does not update scanx first; the image is checked once a day, and not
+  at all with `SCANX_OFFLINE=1`. A commit with nothing to scan (a reword, a
+  deletion) passes without starting a container.
+- **macOS Git GUIs** start hooks without your shell's environment: the hook
+  adds Homebrew's paths and uses `gmake` when `make` is Apple's 3.81.
+- **Hook managers:** `scanx hook install` leaves an existing `pre-commit` hook
+  alone and does nothing when `core.hooksPath` is set (husky, lefthook). Call
+  `scanx hook pre-commit` from those instead; it exits non-zero to block. For
+  the [pre-commit](https://pre-commit.com) framework:
+
+  ```yaml
+  - repo: local
+    hooks:
+      - id: scanx-trufflehog
+        name: secrets (scanx, TruffleHog)
+        entry: scanx hook pre-commit
+        language: system
+        pass_filenames: false
+  ```
+
+The hook is a per-clone opt-in: `.git/hooks` is not committed, so each
+developer installs it once per repository. Developers without scanx are not
+affected.
 
 ### Staying current
 
@@ -964,7 +1047,7 @@ severity:
 **Local development (Makefile):**
 - **Offline scans**: Trivy runs with `--network=none` against the vulnerability databases in the shared host cache (`scanx db update`); the image carries the misconfiguration checks and Cosign's TUF cache
 - **Read-only workspace mounts**: Your source code is mounted read-only (`:ro`) by default
-- **Locked-down containers**: every scanner container runs as your own uid with `--read-only` (only `/tmp`, a tmpfs, and what is mounted for it are writable), `--cap-drop=ALL` and `no-new-privileges`
+- **Locked-down containers**: every scanner container runs as your own uid with `--read-only` (only `/tmp`, a tmpfs or for TruffleHog a volume removed with the container, and what is mounted for it are writable), `--cap-drop=ALL` and `no-new-privileges`
 - **No Docker socket**: an image scan exports the image with `docker save` on the host and Trivy reads that file (`trivy image --input`), so no container gets access to the Docker daemon. The export needs about the image's size in free disk under `~/.cache/gh-security-toolkit/` while the scan runs, and is removed afterwards
 
 **GitHub Actions CI/CD:**

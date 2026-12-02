@@ -135,12 +135,14 @@ __GHST_USER_OPTS := --user $(__GHST_HOST_UID):$(__GHST_HOST_GID) -e HOME=$(__GHS
 
 # Every container this file starts is locked down the same way, whatever it
 # runs: the image's own filesystem read-only, /tmp (which is HOME, see above)
-# a tmpfs discarded on exit, no Linux capabilities, and no way to gain
+# a tmpfs discarded on exit (for TruffleHog a volume, see there), no Linux
+# capabilities, and no way to gain
 # privileges through a setuid binary. The image has none and the scans need
 # none of this; it makes that a property Docker enforces rather than one the
 # image happens to have. A scan can write only what is mounted for it: the
 # report directory, Trivy's fanal tmpfs, the database cache for an update.
-__GHST_HARDEN_OPTS := --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges
+__GHST_HARDEN_BASE := --read-only --cap-drop=ALL --security-opt=no-new-privileges
+__GHST_HARDEN_OPTS := $(__GHST_HARDEN_BASE) --tmpfs /tmp
 
 # Images built before VEX Hub was removed start an HTTP server for it in every
 # container unless told not to, and say so on stderr. Nothing read it. Newer images have no server and ignore this; it stays for
@@ -1321,6 +1323,49 @@ sec/scan/semgrep: $(__GHST_SEMGREP_PREREQ) # Scan code with Semgrep (uses .semgr
 	rc=$$?; \
 	if [ -s $(__GHST_SEMGREP_REPORT) ]; then echo "📄 Full JSON report: $(__GHST_SEMGREP_REPORT)" >&2; fi; \
 	exit $$rc
+
+# ============================================================================
+# TruffleHog (secrets)
+# ============================================================================
+
+# Secrets with TruffleHog, from the same image: the working tree as on disk,
+# or what is staged for the next commit (the pre-commit hook, scanx hook).
+# The work is in libexec/scanx-trufflehog.sh, so these need scanx: an include
+# has no toolkit clone to run it from.
+#
+# Air-gapped like every scan, and never verified: verifying a secret means
+# sending it to the service it belongs to. TruffleHog's raw output holds the
+# secrets in full and stays inside the container; the report in .scanx/ has
+# the detector, file and line only. Findings exit 1 (__GHST_TRUFFLEHOG_FINDINGS_EXIT;
+# the hook sets 0 and reads the count instead), a failed scan 2.
+#
+# /tmp is an anonymous volume here, not the tmpfs the other scans get: a
+# staged scan writes the commit's files there (and their previous versions),
+# and a large commit would not fit in a laptop Docker VM's memory. The volume
+# is on Docker's disk and goes with the container (--rm). The image's /tmp
+# is 1777, which the new volume takes, so the invoking user can write to it.
+# Unlike the tmpfs it is not noexec; nothing there is executed, and
+# no-new-privileges with no capabilities covers what nosuid did.
+__GHST_TRUFFLEHOG_FINDINGS_EXIT ?= 1
+__GHST_TRUFFLEHOG_STATUS ?=
+__GHST_TRUFFLEHOG_DOCKER_OPTS = --rm --network=none $(__GHST_HARDEN_BASE) -v /tmp $(__GHST_USER_OPTS) \
+	$(if $(__GHST_PLATFORM),--platform=$(__GHST_PLATFORM),) $(__GHST_RUN_LABEL)
+__GHST_TRUFFLEHOG = @if [ -z "$(SCANX_HOME)" ]; then \
+		echo "❌ The TruffleHog scans need scanx (see the toolkit README), not a Makefile include." >&2; \
+		exit 2; \
+	fi; \
+	GHST_DOCKER="$(__GHST_DOCKER_CMD)" GHST_IMAGE="$(__GHST_IMAGE)" \
+	GHST_DOCKER_OPTS="$(__GHST_TRUFFLEHOG_DOCKER_OPTS)" GHST_REPORT_OUT="$(__GHST_REPORT_OUT)" \
+	GHST_FINDINGS_EXIT="$(__GHST_TRUFFLEHOG_FINDINGS_EXIT)" GHST_STATUS_FILE="$(__GHST_TRUFFLEHOG_STATUS)" \
+	SCANX_HOME="$(SCANX_HOME)" sh "$(SCANX_HOME)/libexec/scanx-trufflehog.sh"
+
+.PHONY: sec/scan/trufflehog
+sec/scan/trufflehog: $(__GHST_SEMGREP_PREREQ) # Scan the working tree for secrets with TruffleHog (uses .trufflehogignore)
+	$(__GHST_TRUFFLEHOG) tree
+
+.PHONY: sec/scan/trufflehog/staged
+sec/scan/trufflehog/staged: $(__GHST_SEMGREP_PREREQ) # Scan staged changes for secrets, as the pre-commit hook does
+	$(__GHST_TRUFFLEHOG) staged
 
 # ============================================================================
 # Combined Scans

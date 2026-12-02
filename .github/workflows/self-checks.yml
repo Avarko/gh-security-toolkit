@@ -58,7 +58,7 @@ jobs:
       # scanx is POSIX sh so it runs unchanged on macOS; shellcheck is what
       # notices a bashism before a Mac does.
       - name: scanx scripts pass shellcheck
-        run: shellcheck --shell=sh bin/scanx install.sh uninstall.sh
+        run: shellcheck --shell=sh bin/scanx install.sh uninstall.sh libexec/scanx-trufflehog.sh
 
       - name: Workflows and actions parse
         run: |
