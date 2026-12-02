@@ -38,10 +38,20 @@ token. It also answers more precisely -- refs/tags/X^{} is the commit an
 annotated tag peels to, which is the number a pin must match, and the API
 makes you ask for that in two steps and take the wrong one by default.
 
+"No quota" turned out to hold for a laptop and not for a runner. On
+2026-12-02 an anonymous ls-remote from GitHub's hosted runners went
+unanswered for two minutes in four runs out of a dozen, always against
+actions/upload-artifact, and never once locally. The likeliest reason, not
+proven, is GitHub's limit on unauthenticated traffic from shared addresses.
+So with GITHUB_TOKEN set, as CI sets it, the git requests to github.com
+carry it; without one, locally, they stay anonymous as before. Calls that
+still hang are retried (see git()).
+
 Anything it cannot resolve is an error, never a pass: a check that goes quiet
 when the network is down would have reported success on every finding above.
 """
 import atexit
+import base64
 import glob
 import os
 import re
@@ -69,6 +79,26 @@ class Unanswered(Unresolvable):
     """GitHub did not answer at all, which says nothing about the pin."""
 
 
+def git_env():
+    """The environment for git: no prompts, and CI's token if there is one.
+
+    The token goes in through GIT_CONFIG_* variables rather than "-c" on the
+    command line, which would show it in the process list. It is sent only to
+    https://github.com/, the one host these calls reach, as the HTTP basic
+    credentials actions/checkout itself uses.
+    """
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+        env.update({
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+            "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {basic}",
+        })
+    return env
+
+
 def git(*args, cwd=None, attempts=3, timeout=30):
     """Run git, retrying a call that hangs.
 
@@ -83,10 +113,17 @@ def git(*args, cwd=None, attempts=3, timeout=30):
             result = subprocess.run(
                 ["git", *args], capture_output=True, text=True, timeout=timeout,
                 cwd=cwd, stdin=subprocess.DEVNULL,
-                env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+                env=git_env(),
             )
             break
         except subprocess.TimeoutExpired:
+            # The timeout kills git, which cannot remove its lock files then: a
+            # fetch killed mid-transfer leaves shallow.lock in the scratch
+            # repository, and the retry would fail on it as if the commit did
+            # not exist. Only the scratch repository is ever a cwd here.
+            if cwd:
+                for lock in glob.glob(os.path.join(cwd, "**", "*.lock"), recursive=True):
+                    os.remove(lock)
             if attempt == attempts:
                 raise Unanswered(
                     "git " + " ".join(args)
