@@ -2,7 +2,7 @@ name: "Cleanup GitHub Releases"
 description: "Removes old GitHub releases based on channel, count, and age retention policies"
 inputs:
   channel:
-    description: "Channel prefix to filter releases (e.g., 'security-scan-nightly-master'). Only releases with matching tag prefix will be cleaned."
+    description: "The channel's tag prefix (e.g., 'security-scan-nightly-master'). Only releases tagged <channel>-<run stamp> are cleaned, the run stamp being 20261130T120000Z (security-scan) or <run id>-<run attempt>; a tag with anything else after the prefix, such as another channel's 'security-scan-nightly-master-2-...', is left alone."
     required: true
   retention_keep:
     description: "Maximum number of releases to keep in this channel (0 = unlimited)"
@@ -48,16 +48,41 @@ runs:
           exit 0
         fi
 
-        # List all releases
+        # Every release, not only the newest 200: past that, older releases
+        # were never seen and so never removed.
         echo "📋 Fetching releases..."
-        releases_json=$(gh release list --limit 200 --json tagName,name,createdAt)
+        releases_json=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+          --jq '.[] | {tagName: .tag_name, name: .name, createdAt: .created_at}' | jq -s '.')
 
-        # Filter by TAG prefix (not name!)
-        echo "🔍 Filtering releases with tag prefix: ${channel}"
-        filtered=$(echo "$releases_json" | jq --arg ch "$channel" '[.[] | select(.tagName | startswith($ch))]')
+        # By tag, and by the whole tag: the channel, a dash, then a run stamp
+        # and nothing else. A prefix alone took "nightly-master" releases for
+        # "nightly" ones, counted them against its keep limit and deleted
+        # them. The same rule actions/findings uses to find a channel's last
+        # scan. findings spells the digits out for old mawk, which has no
+        # {n}; jq's regex here has it.
+        echo "🔍 Filtering releases tagged ${channel}-<run stamp>"
+        filtered=$(echo "$releases_json" | jq --arg p "${channel}-" '[.[]
+          | select((.tagName | startswith($p))
+                   and (.tagName[($p | length):] | test("^([0-9]{8}T[0-9]{6}Z|[0-9]+-[0-9]+)$")))]')
 
         count=$(echo "$filtered" | jq 'length')
         echo "   Found ${count} releases in channel"
+        # Left alone: other channels' releases (a run stamp after a longer
+        # name, nightly-master-<stamp> for nightly), which is what this
+        # filter is for and only logged; and tags with no run stamp at all.
+        # Those warn: a caller whose own tags have some other shape would
+        # otherwise see its releases pile up unnoticed.
+        left=$(echo "$releases_json" | jq --arg p "${channel}-" '[.[]
+          | select(.tagName | startswith($p)) | .tagName[($p | length):]
+          | select(test("^([0-9]{8}T[0-9]{6}Z|[0-9]+-[0-9]+)$") | not)]')
+        nested=$(echo "$left" | jq '[.[] | select(test("-([0-9]{8}T[0-9]{6}Z|[0-9]+-[0-9]+)$"))] | length')
+        unknown=$(( $(echo "$left" | jq 'length') - nested ))
+        if [ "$nested" -gt 0 ]; then
+          echo "   Left alone: ${nested} release(s) of other channels named ${channel}-*"
+        fi
+        if [ "$unknown" -gt 0 ]; then
+          echo "::warning::cleanup left alone ${unknown} release(s) tagged ${channel}-* without a run stamp (YYYYMMDDTHHMMSSZ or <run id>-<run attempt>); retention never prunes them"
+        fi
 
         if [ "$count" = "0" ]; then
           echo "✅ No releases to clean up"
@@ -108,7 +133,7 @@ runs:
               echo "🗑️  Deleting: ${tag} -> ${delete_reason}"
 
               # Delete release (this also deletes the tag on GitHub)
-              if gh release delete "$tag" -y --cleanup-tag 2>/dev/null; then
+              if gh release delete "$tag" --repo "$GITHUB_REPOSITORY" -y --cleanup-tag 2>/dev/null; then
                 echo "   ✅ Deleted release and tag"
               else
                 echo "   ⚠️  Failed to delete release"
