@@ -11,11 +11,13 @@ DS-0005
 # HEALTHCHECK has nothing to check.
 DS-0026
 
-# cosign v3.1.4 (the image's /usr/local/bin/cosign) is built with
-# golang.org/x/net v0.61.0: an x/net/html denial of service, fixed in v0.62.0.
-# cosign's main branch has v0.62.0 but no release does yet, and Wolfi's
-# cosign-3 3.1.4-r4 still carries v0.61.0. cosign here parses no HTML. The
-# entry expires so the finding comes back if no release fixes it by then.
+# cosign v3.1.4 (the image's /usr/local/bin/cosign until the next build) is
+# built with golang.org/x/net v0.61.0: an x/net/html denial of service, fixed
+# in v0.62.0. The build pins v3.1.6, which has v0.62.0, but the published-image
+# self-check scans the image as it is on the registry, and that stays v3.1.4
+# until someone builds it. Remove this once :main has v3.1.6; it expires
+# anyway, so the finding comes back if that is forgotten. cosign here parses
+# no HTML.
 CVE-2026-78661 exp:2026-12-15
 
 # mcp 1.29.0 (cli/semgrep/requirements.txt, in the image under Semgrep's
