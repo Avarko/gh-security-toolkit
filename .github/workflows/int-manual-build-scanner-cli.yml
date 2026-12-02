@@ -789,6 +789,8 @@ jobs:
           docker run --rm --user 12345:12345 -e HOME=/tmp "$IMAGE" semgrep --version
           docker run --rm "$IMAGE" pysemgrep --version
           docker run --rm "$IMAGE" trivy --version
+          # The unpacked TruffleHog: a broken unpack must not get tagged.
+          docker run --rm --network=none --user 12345:12345 -e HOME=/tmp "$IMAGE" trufflehog --version
 
       # A matrix job's outputs overwrite each other, so each digest travels
       # as a file of its own.
