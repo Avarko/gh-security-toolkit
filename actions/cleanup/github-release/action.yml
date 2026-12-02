@@ -68,7 +68,9 @@ runs:
         others=$(echo "$releases_json" | jq --arg p "${channel}-" '[.[] | select(.tagName | startswith($p))] | length')
         echo "   Found ${count} releases in channel"
         if [ "$others" -gt "$count" ]; then
-          echo "   Left alone: $((others - count)) other release(s) whose tag starts with ${channel}- (another channel, or not a run stamp)"
+          # A warning, not only a log line: a caller whose own tags have some
+          # other shape would otherwise see its releases pile up unnoticed.
+          echo "::warning::cleanup left alone $((others - count)) release(s) tagged ${channel}-* without a run stamp (YYYYMMDDTHHMMSSZ or <run id>-<run attempt>): another channel's, or tags this cleanup does not recognise"
         fi
 
         if [ "$count" = "0" ]; then
@@ -120,7 +122,7 @@ runs:
               echo "🗑️  Deleting: ${tag} -> ${delete_reason}"
 
               # Delete release (this also deletes the tag on GitHub)
-              if gh release delete "$tag" -y --cleanup-tag 2>/dev/null; then
+              if gh release delete "$tag" --repo "$GITHUB_REPOSITORY" -y --cleanup-tag 2>/dev/null; then
                 echo "   ✅ Deleted release and tag"
               else
                 echo "   ⚠️  Failed to delete release"

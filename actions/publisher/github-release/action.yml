@@ -11,7 +11,7 @@ inputs:
     description: "Human-friendly release name (e.g. Security scan 2025-11-04-021500)"
     required: true
   tag_name:
-    description: "Tag name (must be unique unless overwrite_tag=true). Example: secscan-2025-11-04-021500"
+    description: "Tag name (must be unique unless overwrite_tag=true). For retention to prune it, <channel>-<run stamp>, the run stamp being YYYYMMDDTHHMMSSZ or <run id>-<run attempt>. Example: secscan-nightly-20251104T021500Z"
     required: true
   body_file:
     description: "Optional path to Markdown body (e.g. combined summary)"
@@ -32,7 +32,7 @@ inputs:
 
   # Channel retention
   channel:
-    description: "Logical channel (e.g. nightly-main). Used for pruning related releases."
+    description: "The channel's tag prefix (e.g. secscan-nightly). Retention prunes only releases tagged <channel>-<run stamp> (see tag_name); others are left alone, with a warning."
     required: false
     default: ""
   retention_keep:
