@@ -1336,7 +1336,8 @@ sec/scan/semgrep: $(__GHST_SEMGREP_PREREQ) # Scan code with Semgrep (uses .semgr
 # Air-gapped like every scan, and never verified: verifying a secret means
 # sending it to the service it belongs to. TruffleHog's raw output holds the
 # secrets in full and stays inside the container; the report in .scanx/ has
-# the detector, file and line only. Findings exit 2, like a Trivy exit-code.
+# the detector, file and line only. Findings exit 1 (__GHST_TRUFFLEHOG_FINDINGS_EXIT;
+# the hook sets 0 and reads the count instead), a failed scan 2.
 #
 # /tmp is an anonymous volume here, not the tmpfs the other scans get: a
 # staged scan writes the commit's files there (and their previous versions),

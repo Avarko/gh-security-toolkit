@@ -135,8 +135,8 @@ Read from the repository root:
 - `.semgrep.yaml` or `.semgrep.yml`: when present, `scanx` runs Semgrep with
   it instead of the registry rulesets. Semgrep does not pick it up by itself.
 - `.trufflehogignore`: regexes, one per line, against the path from the
-  repository root; files TruffleHog skips. The same file the reworked
-  `actions/scanner/trufflehog` reads in CI (from the release that adds it).
+  repository root; files TruffleHog skips. The same file
+  `actions/scanner/trufflehog` reads in CI from v2.2.0 on.
   A pattern must be valid both in RE2 and in Python's `re` (no lookaround,
   backreferences or `\p` classes); one that is not blocks the hook until it
   is fixed. The hook matches with Python, CI with RE2: keep to the common
