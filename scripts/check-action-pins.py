@@ -38,6 +38,12 @@ token. It also answers more precisely -- refs/tags/X^{} is the commit an
 annotated tag peels to, which is the number a pin must match, and the API
 makes you ask for that in two steps and take the wrong one by default.
 
+In CI the ls-remote calls are not anonymous: actions/checkout includes its
+token into the workspace's git config as an http.extraheader, and ls-remote,
+run in the workspace, sends it. (The date fetches run in a scratch repository
+outside the workspace and stay anonymous.) Adding a second Authorization header of our own makes
+GitHub answer 400, which is why this script sets none.
+
 Anything it cannot resolve is an error, never a pass: a check that goes quiet
 when the network is down would have reported success on every finding above.
 """
@@ -87,6 +93,13 @@ def git(*args, cwd=None, attempts=3, timeout=30):
             )
             break
         except subprocess.TimeoutExpired:
+            # The timeout kills git, which cannot remove its lock files then: a
+            # fetch killed mid-transfer leaves shallow.lock in the scratch
+            # repository, and the retry would fail on it as if the commit did
+            # not exist. Only the scratch repository is ever a cwd here.
+            if cwd:
+                for lock in glob.glob(os.path.join(glob.escape(cwd), "**", "*.lock"), recursive=True):
+                    os.remove(lock)
             if attempt == attempts:
                 raise Unanswered(
                     "git " + " ".join(args)
