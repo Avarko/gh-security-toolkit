@@ -66,12 +66,22 @@ runs:
                    and (.tagName[($p | length):] | test("^([0-9]{8}T[0-9]{6}Z|[0-9]+-[0-9]+)$")))]')
 
         count=$(echo "$filtered" | jq 'length')
-        others=$(echo "$releases_json" | jq --arg p "${channel}-" '[.[] | select(.tagName | startswith($p))] | length')
         echo "   Found ${count} releases in channel"
-        if [ "$others" -gt "$count" ]; then
-          # A warning, not only a log line: a caller whose own tags have some
-          # other shape would otherwise see its releases pile up unnoticed.
-          echo "::warning::cleanup left alone $((others - count)) release(s) tagged ${channel}-* without a run stamp (YYYYMMDDTHHMMSSZ or <run id>-<run attempt>): another channel's, or tags this cleanup does not recognise"
+        # Left alone: other channels' releases (a run stamp after a longer
+        # name, nightly-master-<stamp> for nightly), which is what this
+        # filter is for and only logged; and tags with no run stamp at all.
+        # Those warn: a caller whose own tags have some other shape would
+        # otherwise see its releases pile up unnoticed.
+        left=$(echo "$releases_json" | jq --arg p "${channel}-" '[.[]
+          | select(.tagName | startswith($p)) | .tagName[($p | length):]
+          | select(test("^([0-9]{8}T[0-9]{6}Z|[0-9]+-[0-9]+)$") | not)]')
+        nested=$(echo "$left" | jq '[.[] | select(test("-([0-9]{8}T[0-9]{6}Z|[0-9]+-[0-9]+)$"))] | length')
+        unknown=$(( $(echo "$left" | jq 'length') - nested ))
+        if [ "$nested" -gt 0 ]; then
+          echo "   Left alone: ${nested} release(s) of other channels named ${channel}-*"
+        fi
+        if [ "$unknown" -gt 0 ]; then
+          echo "::warning::cleanup left alone ${unknown} release(s) tagged ${channel}-* without a run stamp (YYYYMMDDTHHMMSSZ or <run id>-<run attempt>); retention never prunes them"
         fi
 
         if [ "$count" = "0" ]; then
