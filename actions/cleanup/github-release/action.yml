@@ -58,7 +58,8 @@ runs:
         # and nothing else. A prefix alone took "nightly-master" releases for
         # "nightly" ones, counted them against its keep limit and deleted
         # them. The same rule actions/findings uses to find a channel's last
-        # scan. Digits spelled out as there.
+        # scan. findings spells the digits out for old mawk, which has no
+        # {n}; jq's regex here has it.
         echo "🔍 Filtering releases tagged ${channel}-<run stamp>"
         filtered=$(echo "$releases_json" | jq --arg p "${channel}-" '[.[]
           | select((.tagName | startswith($p))
