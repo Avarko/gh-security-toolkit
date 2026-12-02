@@ -140,7 +140,8 @@ __GHST_USER_OPTS := --user $(__GHST_HOST_UID):$(__GHST_HOST_GID) -e HOME=$(__GHS
 # none of this; it makes that a property Docker enforces rather than one the
 # image happens to have. A scan can write only what is mounted for it: the
 # report directory, Trivy's fanal tmpfs, the database cache for an update.
-__GHST_HARDEN_OPTS := --read-only --tmpfs /tmp --cap-drop=ALL --security-opt=no-new-privileges
+__GHST_HARDEN_BASE := --read-only --cap-drop=ALL --security-opt=no-new-privileges
+__GHST_HARDEN_OPTS := $(__GHST_HARDEN_BASE) --tmpfs /tmp
 
 # Images built before VEX Hub was removed start an HTTP server for it in every
 # container unless told not to, and say so on stderr. Nothing read it. Newer images have no server and ignore this; it stays for
@@ -1335,9 +1336,15 @@ sec/scan/semgrep: $(__GHST_SEMGREP_PREREQ) # Scan code with Semgrep (uses .semgr
 # sending it to the service it belongs to. TruffleHog's raw output holds the
 # secrets in full and stays inside the container; the report in .scanx/ has
 # the detector, file and line only. Findings exit 2, like a Trivy exit-code.
+#
+# /tmp is an anonymous volume here, not the tmpfs the other scans get: a
+# staged scan writes the commit's files there (and their previous versions),
+# and a large commit would not fit in a laptop Docker VM's memory. The volume
+# is on Docker's disk and goes with the container (--rm). The image's /tmp
+# is 1777, which the new volume takes, so the invoking user can write to it.
 __GHST_TRUFFLEHOG_FINDINGS_EXIT ?= 1
 __GHST_TRUFFLEHOG_STATUS ?=
-__GHST_TRUFFLEHOG_DOCKER_OPTS = --rm --network=none $(__GHST_HARDEN_OPTS) $(__GHST_USER_OPTS) \
+__GHST_TRUFFLEHOG_DOCKER_OPTS = --rm --network=none $(__GHST_HARDEN_BASE) -v /tmp $(__GHST_USER_OPTS) \
 	$(if $(__GHST_PLATFORM),--platform=$(__GHST_PLATFORM),) $(__GHST_RUN_LABEL)
 __GHST_TRUFFLEHOG = @if [ -z "$(SCANX_HOME)" ]; then \
 		echo "❌ The TruffleHog scans need scanx (see the toolkit README), not a Makefile include." >&2; \

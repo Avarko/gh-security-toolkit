@@ -12,8 +12,9 @@ tree    TruffleHog on /scan, the working tree mounted read-only.
 
 staged  What the next commit adds. The objects come on stdin as
         `git cat-file --batch` writes them: raw blobs, so no smudge, eol or
-        encoding filter changes what is scanned, and nothing of them is
-        written to the host's disk. /meta/side0 is `git diff --cached --raw`
+        encoding filter changes what is scanned. They are written under
+        /tmp, an anonymous volume on Docker's disk that goes with the
+        container. /meta/side0 is `git diff --cached --raw`
         against HEAD, /meta/side1... the same against each MERGE_HEAD. The
         index's version of each listed file is scanned, and so is each
         parent's version of it. A finding counts only when its value is new

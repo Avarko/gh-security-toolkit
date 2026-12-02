@@ -9,9 +9,9 @@
 #
 # The scanning and the comparison happen in the container, in
 # trufflehog-report.py. For a staged scan the files go to it on stdin, as
-# git's raw objects, so their contents are never written to this machine's
-# disk by this script: what it keeps in its scratch directory is paths and
-# object names.
+# git's raw objects: one stream, nothing for Docker's file sharing to carry,
+# and the index's version whatever filters the checkout has. What this
+# script keeps in its scratch directory is paths and object names.
 #
 # Exit status: 0 nothing found, 1 findings, 2 the scan itself failed.
 #

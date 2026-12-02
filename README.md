@@ -179,8 +179,9 @@ secret:
   rotated one is new even when its line, such as an AWS key ID, is not. A
   value copied from a file the commit does not touch counts as new. In a
   merge, what either branch already had does not count.
-- **Nothing leaves the machine, or reaches its disk:** the files go to the
-  container on stdin, the container has no network, and TruffleHog runs with
+- **Nothing leaves the machine:** the files go to the container on stdin
+  (it writes them to a Docker volume removed with it), the container has no
+  network, and TruffleHog runs with
   `--no-verification`, which would otherwise send each candidate to the
   service it belongs to. Its raw output, which holds the values, stays in the
   container; the output and `.scanx/trufflehog-staged.json` name the
@@ -1005,7 +1006,7 @@ severity:
 **Local development (Makefile):**
 - **Offline scans**: Trivy runs with `--network=none` against the vulnerability databases in the shared host cache (`scanx db update`); the image carries the misconfiguration checks and Cosign's TUF cache
 - **Read-only workspace mounts**: Your source code is mounted read-only (`:ro`) by default
-- **Locked-down containers**: every scanner container runs as your own uid with `--read-only` (only `/tmp`, a tmpfs, and what is mounted for it are writable), `--cap-drop=ALL` and `no-new-privileges`
+- **Locked-down containers**: every scanner container runs as your own uid with `--read-only` (only `/tmp`, a tmpfs or for TruffleHog a volume removed with the container, and what is mounted for it are writable), `--cap-drop=ALL` and `no-new-privileges`
 - **No Docker socket**: an image scan exports the image with `docker save` on the host and Trivy reads that file (`trivy image --input`), so no container gets access to the Docker daemon. The export needs about the image's size in free disk under `~/.cache/gh-security-toolkit/` while the scan runs, and is removed afterwards
 
 **GitHub Actions CI/CD:**
