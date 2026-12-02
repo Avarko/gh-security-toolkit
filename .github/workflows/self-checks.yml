@@ -38,12 +38,10 @@ jobs:
       # Resolves each pin's "# v1.2.3" against the tag it names, which nothing
       # was doing: the comment is the only part of a pin a reader understands,
       # and an upload-artifact spent three majors wearing the wrong one before
-      # review caught it. It asks over git, which works without a token on a
-      # laptop; here the token goes along, because anonymous git requests from
-      # hosted runners have gone unanswered (see the script's docstring).
+      # review caught it. It asks over git, which needs no token of its own:
+      # locally the requests are anonymous, and here they carry the token
+      # checkout leaves in the workspace's git config.
       - name: Third-party pins say what they are
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: python3 scripts/check-action-pins.py
 
       # Semgrep is declared in three files that cannot share a variable, and
