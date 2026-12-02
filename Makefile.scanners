@@ -135,7 +135,8 @@ __GHST_USER_OPTS := --user $(__GHST_HOST_UID):$(__GHST_HOST_GID) -e HOME=$(__GHS
 
 # Every container this file starts is locked down the same way, whatever it
 # runs: the image's own filesystem read-only, /tmp (which is HOME, see above)
-# a tmpfs discarded on exit, no Linux capabilities, and no way to gain
+# a tmpfs discarded on exit (for TruffleHog a volume, see there), no Linux
+# capabilities, and no way to gain
 # privileges through a setuid binary. The image has none and the scans need
 # none of this; it makes that a property Docker enforces rather than one the
 # image happens to have. A scan can write only what is mounted for it: the
@@ -1342,6 +1343,8 @@ sec/scan/semgrep: $(__GHST_SEMGREP_PREREQ) # Scan code with Semgrep (uses .semgr
 # and a large commit would not fit in a laptop Docker VM's memory. The volume
 # is on Docker's disk and goes with the container (--rm). The image's /tmp
 # is 1777, which the new volume takes, so the invoking user can write to it.
+# Unlike the tmpfs it is not noexec; nothing there is executed, and
+# no-new-privileges with no capabilities covers what nosuid did.
 __GHST_TRUFFLEHOG_FINDINGS_EXIT ?= 1
 __GHST_TRUFFLEHOG_STATUS ?=
 __GHST_TRUFFLEHOG_DOCKER_OPTS = --rm --network=none $(__GHST_HARDEN_BASE) -v /tmp $(__GHST_USER_OPTS) \

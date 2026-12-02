@@ -202,8 +202,8 @@ def scan_staged():
         i += 1
     objects = read_objects(sys.stdin.buffer)
     # One TruffleHog run for the commit and its parents, each a directory
-    # here: it starts slowly (UPX), and two runs side by side took twice as
-    # long. .trufflehogignore is applied here, to the repository's paths,
+    # here: each start costs seconds, and two runs side by side took twice
+    # as long. .trufflehogignore is applied here, to the repository's paths,
     # and only to the staged files: rewriting the patterns to match below
     # each directory changed what some of them meant ((^|/)x, ^a|^b), and
     # a parent's ignored file still holds values that are not new.
