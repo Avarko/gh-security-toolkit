@@ -1,3 +1,4 @@
 
 # Toolkit's own cached copy of Makefile.scanners
 .gh-security-toolkit/
+__pycache__/
