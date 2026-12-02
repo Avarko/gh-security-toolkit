@@ -384,10 +384,13 @@ jobs:
           # Pinned by version and by the sha256 of each tarball, like the other
           # tools; see "Pinned components" in AGENTS.md before bumping.
           #
-          # The release binaries are UPX-packed, which hides Go's build info:
-          # `go version -m` cannot read them and Trivy reports nothing for
-          # them, so the self-check's scan of the image is blind to this one.
-          # Unpack a copy with `upx -d` to check a candidate (AGENTS.md).
+          # The release binaries are UPX-packed. The image gets them unpacked
+          # (below): a packed one spends about 1.5 seconds unpacking itself
+          # in memory on every start, which every scanx hook commit paid, and
+          # hides Go's build info, so `go version -m` and Trivy saw nothing
+          # in it and the self-check's scan of the image was blind to it. The
+          # registry's gzip makes the two nearly the same download (about
+          # 38 MB against 36); unpacked takes about 90 MB more on disk.
           #
           # v3.99.9 (2026-11-12) replaced v3.99.8, whose go-jose v4.1.4 and
           # x/net v0.60.0 were high (CVE-2026-116587, CVE-2026-78661). v3.99.9
@@ -399,7 +402,26 @@ jobs:
           ver_trufflehog=v3.99.9
           sha_trufflehog_amd64=12050095c8063bf4d34f9f6cbce6ba9fa8d0deea9d503d0570364feba093658e
           sha_trufflehog_arm64=778b1913196dc9b9234e8fd366f64387efeb08c01930a1d2110dcb2ffd07e68b
+          # The unpacked binaries, as upx -d below makes them: it gives the
+          # same bytes on every run, so a different result means a different
+          # upx or input, and the build stops rather than ship it.
+          sha_trufflehog_unpacked_amd64=55ecd7e5d8fb50cb3a9c5cb6f4fb653d7ec9935afc956bbdd8eed26497e9309a
+          sha_trufflehog_unpacked_arm64=55fd43cb96790228bcc63208d0c94402ea10aedf15489b92b1c025a7d1e5adb7
           echo "ver_trufflehog=$ver_trufflehog" >> "$GITHUB_OUTPUT"
+
+          # UPX, to unpack them: build only, never in the image. Pinned by
+          # version and the sha256 of the runner's (amd64) tarball; upstream
+          # publishes no signatures, so the hash is the check. upx -d only
+          # rewrites the file, whatever architecture it is for; nothing
+          # unpacked runs here. v5.3.0 (2026-10-28) rather than v5.3.1 (six
+          # days old when pinned), for the three-week rule.
+          ver_upx=v5.3.0
+          sha_upx_amd64=79cea8a50b6fa102d10c7b79a419cd77dead3cc2d78661de2dc5e5815dc505c1
+          upx_dir="upx-${ver_upx#v}-amd64_linux"
+          curl -fsSL "https://github.com/upx/upx/releases/download/${ver_upx}/${upx_dir}.tar.xz" -o upx.tar.xz
+          echo "${sha_upx_amd64}  upx.tar.xz" | sha256sum -c -
+          tar -xJf upx.tar.xz "${upx_dir}/upx"
+          UPX_BIN="$PWD/${upx_dir}/upx"
 
           CHECKSUMS="trufflehog_${ver_trufflehog#v}_checksums.txt"
           base="https://github.com/trufflesecurity/trufflehog/releases/download/${ver_trufflehog}"
@@ -440,7 +462,11 @@ jobs:
             echo "${!expected_var}  ${TARBALL}" | sha256sum -c -
 
             tar -xzf "${TARBALL}" trufflehog
+            "$UPX_BIN" -q -d trufflehog
+            unpacked_var="sha_trufflehog_unpacked_${arch}"
+            echo "${!unpacked_var}  trufflehog" | sha256sum -c -
             install -m 0755 trufflehog "${CONTEXT}/verified-binaries/linux-${arch}/trufflehog"
+            rm -f trufflehog
           done
 
       # Semgrep is Python: the semgrep wheel and every dependency's, from PyPI,
