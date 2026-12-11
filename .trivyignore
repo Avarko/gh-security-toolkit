@@ -38,8 +38,12 @@ CVE-2026-59951 exp:2027-01-15
 # v0.22.1 (v1.19.2), the newest releases of both, with no fixed one yet;
 # Trivy's own copy is fixed by v0.77.0. The effect is a crash, not code
 # execution, and neither tool decodes zstd on the toolkit's paths: cosign
-# verifies signatures and bundles (JSON), and crane is used for manifest,
-# digest, blob (raw bytes, gunzipped by tar) and tag. It expires so the
+# verifies signatures and bundles (JSON), and crane is used for ls,
+# manifest, digest and blob (raw bytes, gunzipped by tar). It expires so the
 # entry comes back once either tool has had time to ship a fix.
+# The ID is ignored in every binary, not only these two. TruffleHog is the
+# one that does decode zstd from untrusted input (archives in a scanned
+# repository); v3.99.9 has compress v1.20.3, but a TruffleHog bump before
+# this expires must be checked for it by hand, as the self-check will not.
 # HIGH   GHSA-fpmh-frq8-7rj8  zstd: panic on two-block frames
 CVE-2026-116591 exp:2027-01-15
