@@ -13,20 +13,33 @@ DS-0026
 
 # mcp 1.29.0 (cli/semgrep/requirements.txt, in the image under Semgrep's
 # packages): the MCP Python SDK's OAuth client and HTTP transports, fixed in
-# 1.30.0. Semgrep pins mcp==1.29.0 exactly, through 1.186.0, so no Semgrep
+# 1.30.0. Semgrep pins mcp==1.29.0 exactly, through 1.189.0, so no Semgrep
 # release takes the fix and overriding its pin is not worth breaking it for.
 # The SDK backs only the `semgrep mcp` subcommand; the image runs `semgrep
 # scan`, which acts as no MCP client or server. The gating self-check sees only
 # the HIGH; the MEDIUMs are listed so local scans that include MEDIUM do not
 # report the same unreachable package four more times. All five are fixed in
 # mcp 1.30.0, and they expire so they come back if Semgrep has not moved.
+# Renewed on 2026-12-11 from 2026-12-15: Semgrep 1.189.0 still pins 1.29.0.
 # HIGH   GHSA-qx49-fqc8-xw99  OAuth client sends credentials to a server-chosen authorization server
-CVE-2026-115563 exp:2026-12-15
+CVE-2026-115563 exp:2027-01-15
 # MEDIUM GHSA-w4fh-qvv9-3v23  server bearer-token auth accepts tokens for another resource server
-CVE-2026-116684 exp:2026-12-15
+CVE-2026-116684 exp:2027-01-15
 # MEDIUM GHSA-5h93-6whr-6q8j  client transports follow cross-origin redirects with headers and bodies
-CVE-2026-116685 exp:2026-12-15
+CVE-2026-116685 exp:2027-01-15
 # MEDIUM GHSA-rwrf-2pqf-9j8j  client fetches server-chosen $ref URLs validating tool output
-CVE-2026-116686 exp:2026-12-15
+CVE-2026-116686 exp:2027-01-15
 # MEDIUM GHSA-84m7-p3x7-pcfv  unbounded sessions in the StreamableHTTP server transport
-CVE-2026-59951 exp:2026-12-15
+CVE-2026-59951 exp:2027-01-15
+
+# klauspost/compress (GHSA-fpmh-frq8-7rj8): a crafted two-block zstd frame
+# makes the decoder panic instead of returning an error. Fixed in v1.20.2.
+# In the image it remains in cosign v3.1.6 (compress v1.20.1) and crane
+# v0.22.1 (v1.19.2), the newest releases of both, with no fixed one yet;
+# Trivy's own copy is fixed by v0.77.0. The effect is a crash, not code
+# execution, and neither tool decodes zstd on the toolkit's paths: cosign
+# verifies signatures and bundles (JSON), and crane is used for manifest,
+# digest, blob (raw bytes, gunzipped by tar) and tag. It expires so the
+# entry comes back once either tool has had time to ship a fix.
+# HIGH   GHSA-fpmh-frq8-7rj8  zstd: panic on two-block frames
+CVE-2026-116591 exp:2027-01-15

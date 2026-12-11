@@ -205,14 +205,17 @@ jobs:
           # bumping, and bump the self-check's scanner (self-checks.yml) with
           # it: that one must be no older than this.
           #
-          # v0.76.2 (2026-11-05) replaced v0.75.0, which carried 7 highs
-          # (stdlib x4, x/net v0.59.0 x2, go-jose v4.1.5). v0.76.2 is built
-          # with go1.27.3, x/net v0.62.0 and go-jose v4.1.6 and ships none.
-          # Pinned at 4 days old, an exception to the three-week rule: v0.76.0,
-          # the newest release old enough, still carries 3.
-          ver_trivy=v0.76.2
-          sha_trivy_amd64=bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
-          sha_trivy_arm64=ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3
+          # v0.77.0 (2026-12-01) replaced v0.76.2, which carries
+          # klauspost/compress v1.20.1 (CVE-2026-116591, high: a crafted zstd
+          # frame panics the decoder) plus three mediums (stdlib
+          # CVE-2026-97054, otel CVE-2026-128085 x2). v0.77.0 is built with
+          # go1.27.4, compress v1.20.3 and otel v1.47.0 and has no known medium
+          # or higher on either architecture. Pinned at 10 days old, an
+          # exception to the three-week rule because it removes a high.
+          # Earlier: v0.76.2 replaced v0.75.0 (7 highs) at 4 days old.
+          ver_trivy=v0.77.0
+          sha_trivy_amd64=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+          sha_trivy_arm64=fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595
           echo "ver_trivy=$ver_trivy" >> "$GITHUB_OUTPUT"
 
           for arch in amd64 arm64; do
