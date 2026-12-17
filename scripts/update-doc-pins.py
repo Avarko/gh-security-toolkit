@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Point the documentation's examples at a published release.
+
+    update-doc-pins.py 2.3.0
+
+The examples pin the toolkit by commit, with the release after it:
+
+    uses: Avarko/gh-security-toolkit/actions/scan@<commit>  # v2.3.0
+
+A release's commit exists only once it is merged and tagged, so the release
+pull request cannot name it. Run this after "[Internal] Release actions" has
+tagged v<version>, and open a pull request with the result. It rewrites, in
+every tracked Markdown file, each `uses:` of this repository that is pinned
+by a full commit SHA or by the placeholder "<release commit>" (used for an
+example of something not yet released), and leaves `@v2`, `@main` and
+anything else alone. The commit comes from the tag, fetched from origin, so
+the examples can only name a release that exists.
+
+See SECURITY.md, section 6.
+"""
+import re
+import subprocess
+import sys
+
+VERSION = re.compile(r"^2\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+PIN = re.compile(
+    r"^(\s*(?:-\s*)?uses:\s*Avarko/gh-security-toolkit(?:/[A-Za-z0-9._/-]+)?@)"
+    r"(?:[0-9a-f]{40}|<release commit>)"
+    r"(?:[ \t]+#[ \t]*v[0-9a-z.]+)?[ \t]*$",
+    re.MULTILINE,
+)
+
+
+def git(*args):
+    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
+
+
+def main(argv):
+    if len(argv) != 1 or not VERSION.match(argv[0]):
+        sys.exit(__doc__)
+    tag = f"v{argv[0]}"
+    try:
+        git("fetch", "-q", "origin", f"refs/tags/{tag}:refs/tags/{tag}")
+    except subprocess.CalledProcessError:
+        sys.exit(f"{tag} is not a tag on origin: release it first")
+    commit = git("rev-parse", f"{tag}^{{commit}}").strip()
+    # The newest release only: a placeholder stands for a release that does
+    # not exist yet, and an older one would not have what its example uses.
+    remote = git("ls-remote", "--tags", "--refs", "origin", "refs/tags/v2.*.*")
+    versions = [line.rsplit("/", 1)[-1][1:] for line in remote.splitlines()]
+    newest = max((v for v in versions if VERSION.match(v)),
+                 key=lambda v: tuple(map(int, v.split("."))))
+    if argv[0] != newest:
+        sys.exit(f"{tag} is not the newest release on origin ({'v' + newest}); "
+                 "the examples follow the newest")
+
+    changed = 0
+    for path in git("ls-files", "-z", "--", "*.md").split("\0"):
+        if not path:
+            continue
+        with open(path, encoding="utf-8", newline="") as handle:
+            text = handle.read()
+        new = PIN.sub(lambda m: f"{m.group(1)}{commit}  # {tag}", text)
+        if new != text:
+            with open(path, "w", encoding="utf-8", newline="") as handle:
+                handle.write(new)
+            changed += 1
+            print(f"  {path}")
+    print(f"{changed} file(s) now pin {tag} ({commit}).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
