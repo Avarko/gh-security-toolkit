@@ -50,7 +50,8 @@ CVE-2026-59951 exp:2027-01-15
 CVE-2026-116591 exp:2027-01-15
 
 # Go's December security release: the standard library (net/http, mime,
-# the IDNA hostname conversion, TLS through an HTTPS proxy) and x/net, fixed
+# encoding/json, the IDNA hostname conversion, TLS through an HTTPS proxy)
+# and x/net, fixed
 # in go1.27.5 and x/net v0.64.0. Trivy v0.77.0 (go1.27.4, x/net v0.62.0) is
 # the newest release; Trivy's main already has x/net v0.64.0, so the next
 # release should carry both. cosign v3.1.6 has go1.27.3 and x/net v0.62.0;
@@ -61,7 +62,7 @@ CVE-2026-116591 exp:2027-01-15
 # helper-v1.4.1 are built with go1.27.5 and need none of this, but the IDs
 # are ignored in every binary: the self-check no longer shows whether those
 # two (or crane) carry them, so a rebuilt image is checked by hand with
-# `go version -m` on trufflehog and trivy-db-helper. In Trivy and
+# `go version -m` on trufflehog, trivy-db-helper and crane. In Trivy and
 # cosign these are reached as HTTP and TLS clients of registries, the
 # vulnerability databases and Sigstore, which the toolkit already trusts to
 # serve what it verifies; the effect is mostly memory or CPU exhaustion,
