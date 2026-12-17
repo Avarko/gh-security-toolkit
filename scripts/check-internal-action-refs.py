@@ -44,7 +44,7 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 # not case, not line endings, not what follows the SHA -- so whatever bash or
 # YAML would read differently is a difference.
 CANONICAL_SHA = re.compile(
-    rb"^([ \t]*(?:-[ \t]*)?uses:[ \t]*Avarko/gh-security-toolkit/[^\s@]+@)[0-9a-f]{40}(?=[ \t]|$)",
+    rb"^([ \t]*(?:-[ \t]*)?uses:[ \t]*Avarko/gh-security-toolkit/[A-Za-z0-9._/-]+@)[0-9a-f]{40}(?=[ \t\r]|$)",
     re.MULTILINE,
 )
 COMMENT = "  # release base, see SECURITY.md section 6"
@@ -93,16 +93,21 @@ def references(text):
             yield number, match.group(4), match.group(5)
 
 
-def yaml_uses(node):
+def yaml_uses(node, seen=None):
+    # Aliases can make the tree cyclic; each node is walked once.
+    seen = set() if seen is None else seen
+    if id(node) in seen:
+        return
+    seen.add(id(node))
     if isinstance(node, dict):
         for key, value in node.items():
             if key == "uses" and isinstance(value, str):
                 yield value
             else:
-                yield from yaml_uses(value)
+                yield from yaml_uses(value, seen)
     elif isinstance(node, list):
         for item in node:
-            yield from yaml_uses(item)
+            yield from yaml_uses(item, seen)
 
 
 def mismatched(text):
@@ -116,11 +121,14 @@ def mismatched(text):
     found = [f"{a}@{r}" for _, a, r in references(text)]
     try:
         tree = yaml.safe_load(text)
+        uses = list(yaml_uses(tree))
     except yaml.YAMLError as error:
         return [f"does not parse as YAML: {str(error).splitlines()[0]}"]
+    except RecursionError:
+        return ["is nested too deeply to check"]
     parsed = [
         u[len(OWNER_REPO):]
-        for u in yaml_uses(tree)
+        for u in uses
         if u.lower().startswith(OWNER_REPO)
     ]
     out = []
@@ -156,6 +164,9 @@ def called_file(base, action):
 
 
 def reads_image_ref(commit, path):
+    # The called action's own directory (or workflow file) only. An action
+    # that reached image.ref through a script elsewhere, or a path built at
+    # run time, would not be seen; none does today.
     grep = subprocess.run(
         ["git", "grep", "-q", "-F", "image.ref", commit, "--", path], capture_output=True
     )
@@ -181,7 +192,8 @@ def set_refs(sha):
         lines = read(path).split("\n")
         out = [
             USES.sub(
-                lambda m: f"{m.group(1)}Avarko/gh-security-toolkit/{m.group(4)}@{sha}{COMMENT}",
+                lambda m: f"{m.group(1)}Avarko/gh-security-toolkit/{m.group(4)}@{sha}{COMMENT}"
+                + ("\r" if m.group(6).endswith("\r") else ""),
                 line,
             )
             for line in lines
@@ -229,6 +241,17 @@ def check(release):
         return report([f"{base} is not a commit in HEAD's history (a full clone is needed)"])
 
     if release:
+        # Once main's tip, not merely an ancestor: an intermediate commit of a
+        # merged branch was never reviewed as a whole.
+        if base not in git("rev-list", "--first-parent", "HEAD").split():
+            return report([f"{base} was never the tip of HEAD's first-parent history"])
+        # Callers run `git archive` output, not stored files. export-subst,
+        # filter and ident make the two differ, and the same tree differ
+        # between commits.
+        for attributes in git("ls-files", "-z", "--", ":(glob)**/.gitattributes", ".gitattributes").split("\0"):
+            if attributes and re.search(r"export-subst|filter|ident", read(attributes)):
+                findings.append(f"{attributes} sets export-subst, filter or ident, "
+                                "which make what callers run differ from what is compared")
         # --no-renames: a rename would list only the new name, and a script
         # renamed to README.md would then be exempt and its removal unseen.
         changed = [p for p in git("diff", "--no-renames", "--name-only", "-z", base, "HEAD").split("\0") if p]
@@ -265,7 +288,11 @@ def check(release):
                 continue
             # Only the action and workflow files hold references the release
             # pull request rewrites; anything else must not change at all.
-            if is_action_file(path):
+            # Normalized only in the files that make the calls; what is called
+            # holds no references and must match byte for byte.
+            if is_action_file(path) and not any(
+                path in (a, f"{a}/action.yml", f"{a}/action.yaml") for a in actions
+            ):
                 before, after = normalized(before), normalized(after)
             if before != after:
                 findings.append(f"{path} differs from {base} beyond its internal references")
