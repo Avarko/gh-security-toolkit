@@ -308,14 +308,25 @@ landing on main and every consumer executing it, so a mistake or a compromise
 propagates immediately and unreviewably. `anchore/sbom-action@v0` floats on a
 major version for the same reason.
 
-**Fixed.** Internal references are pinned to the major tag, now `@v2`, and
-`scripts/check-internal-action-refs.py` keeps them identical so that moving the
-tag is one step rather than ten. See §6 for what a release now involves.
+**Fixed, twice.** The references were first pinned to the major tag, `@v1`
+and then `@v2`. That gave a version boundary but not one a caller could hold:
+a workflow that pinned `security-scan` to a commit still ran whatever `v2`
+pointed at underneath it, a moved `v2` reached everyone on the next run, and
+an organization that requires actions pinned by SHA refuses a composite action
+whose nested `uses:` names a tag. `@v1` also showed what a hand-moved tag
+becomes: by November 2026 it was 114 commits behind main, and every consumer
+-- `@main` ones too, through these references -- ran Trivy 0.69.3 from it.
 
-`@v1` was moved by hand and then not at all: by November 2026 it was 114
-commits behind main, and every consumer -- `@main` ones too, through these
-references -- ran Trivy 0.69.3 from it. Releases are now a workflow, and
-`actions/scan` calls no sibling at all.
+From v2.2.2, internal references name one commit by its full SHA: the commit on
+main a release is prepared from (§6), which carries the same actions as the
+release. The actions they name call no sibling of their own -- the Pages
+publisher builds the dashboard itself, and the Releases publisher runs the
+cleanup action's script rather than the action -- so a caller who pins a
+release by commit has pinned everything that runs.
+`scripts/check-internal-action-refs.py` keeps the references on one commit in
+main's history, and with `--release`, run by the release workflow, refuses a
+release whose base differs from it in anything that runs. `actions/scan` calls
+no sibling at all.
 
 ### F-7 (medium) -- Dashboard route parameters are interpolated into fetch paths
 
@@ -408,7 +419,7 @@ value except the one that matters.
 | Check | Guards |
 |---|---|
 | `scripts/check-no-expressions-in-run.py` | F-1, F-2, F-3 -- zero expressions in any `run:` body |
-| `scripts/check-internal-action-refs.py` | F-6 -- internal references all on one pin |
+| `scripts/check-internal-action-refs.py` | F-6 -- internal references name one commit, in main's history; with `--release`, the release's own actions |
 | Workflow and action YAML parse | A malformed action fails at use, in a consumer's pipeline |
 | Dashboard typecheck and tests | F-7 and the schema work it rests on |
 | `npm audit --omit=dev --audit-level=high` | Dependencies of the code that renders other people's scan results |
@@ -416,29 +427,61 @@ value except the one that matters.
 
 ## 6. Releasing
 
-Internal action references are pinned to `@v2`, so a consumer on `@v2` gets
-one release all the way down, and `main` is not what consumers run:
-publishing means moving the tag. `scripts/check-internal-action-refs.py` fails
-if the references drift apart. They follow the moving `v2`, so pinning
-`security-scan@v2.1.0` pins that action but not the siblings it calls.
-`actions/scan` calls none, and is the one to pin by version or commit.
+### What callers pin
 
-A release is two steps, each of which someone decides:
+Pin by commit, with the release after it:
 
-1. **A release pull request** sets `actions/scan/image.ref` to the digest of a
-   scanner image built from main and tried by hand, with scanx and with the
-   action. `.github/workflows/test-scan-action.yml` runs the action against a
-   project with known findings on both architectures, so a scan that silently
-   reads nothing fails there.
+```yaml
+uses: Avarko/gh-security-toolkit/actions/scan@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
+```
+
+Dependabot's `github-actions` ecosystem reads the comment and proposes each
+new release as a pull request, so a release reaches a caller only when the
+caller merges it, and what changed is a diff they can read first. A tag is
+a pointer someone can move: whoever takes over an account or token that can
+push to this repository could repoint `v2`, and everyone on `@v2` would run it
+the next time, unasked and unseen. The caller's pull request is the one review
+that a compromise here cannot skip. `@main` is not a release at all: every
+merge reaches its callers on their next run.
+
+`v2.x.y` tags are not moved or deleted: the "Protect release tags" ruleset
+refuses it and the repository has immutable releases on, which locks a
+published release's tag even against an admin. `v2` is kept for callers that
+want every release as it comes, protected by a ruleset that lets only
+repository admins move it. GitHub accepts no workflow token as a bypass of a
+ruleset, so `release.yml` does not move `v2`; it prints the command for an
+admin to run.
+
+Pinning by commit holds everything that runs because the actions call one
+another by commit too (F-6): `security-scan` names its scanners and
+publishers by the full SHA of the release's base, and those call no sibling
+of their own.
+
+### Making a release
+
+A release is three steps, each of which someone decides:
+
+1. **A release pull request**, from main as it is, sets
+   `actions/scan/image.ref` to the digest of a scanner image built from main
+   and tried by hand, with scanx and with the action, and points the internal
+   references at main's head: `python3 scripts/check-internal-action-refs.py
+   --set $(git rev-parse HEAD)`. That commit is the release's base; the pull
+   request changes nothing else that runs. Merge it before anything else
+   lands, or prepare it again. `.github/workflows/test-scan-action.yml` runs
+   the action against a project with known findings on both architectures, so
+   a scan that silently reads nothing fails there.
 2. **`[Internal] Release actions`** (`release.yml`), dispatched from main with
-   the version. It checks the image's provenance and SBOM were signed by this
-   repository's build workflow and that the image was built from main's
-   history, tags the image `v2.x.y` in GHCR (which the GHCR cleanup keeps),
-   creates the immutable `v2.x.y` git tag, moves `v2` to it, and publishes a
-   GitHub release naming the image and tool versions.
+   the version and approved in the `release` environment. It checks that the
+   internal references name a base with this release's actions
+   (`check-internal-action-refs.py --release`), that the image's provenance
+   and SBOM were signed by this repository's build workflow from main, and
+   that the image was built from main's history. It tags the image `v2.x.y` in
+   GHCR (which the GHCR cleanup keeps), creates the `v2.x.y` git tag and a
+   GitHub release naming the commit to pin, the image and the tool versions.
+3. **Moving `v2`**, by a repository admin, with the commands the workflow
+   prints in its summary.
 
-`v2.x.y` tags cannot be moved or deleted (ruleset "Protect release tags"); a
-bad release is followed by the next patch release, or `v2` is moved back to
+A bad release is followed by the next patch release, or `v2` is moved back to
 the previous one. Within v2, inputs, outputs, report file names and the
 manifest's fields are only added to. Anything a reader could break on -- a
 tool's own report format included -- is v3, and `v2` stays where it is.

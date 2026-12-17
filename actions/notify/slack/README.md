@@ -22,12 +22,12 @@ so publish each scan with `actions/publisher/github-release`.
 
 ```yaml
 - id: findings
-  uses: Avarko/gh-security-toolkit/actions/findings@v2
+  uses: Avarko/gh-security-toolkit/actions/findings@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     scan-dir: ${{ steps.scan.outputs.output-dir }}
     channel: nightly-master
 
-- uses: Avarko/gh-security-toolkit/actions/notify/slack@v2
+- uses: Avarko/gh-security-toolkit/actions/notify/slack@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     findings: ${{ steps.findings.outputs.findings }}
     slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
@@ -47,13 +47,13 @@ needs `publish_to: github-pages` (Private Pages, GitHub Enterprise Cloud).
 ```yaml
 - name: Run security scan
   id: scan
-  uses: Avarko/gh-security-toolkit/actions/security-scan@v2
+  uses: Avarko/gh-security-toolkit/actions/security-scan@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     channel: push-to-main
 
 - name: Notify Slack on changes
   if: always()
-  uses: Avarko/gh-security-toolkit/actions/notify/slack@v2
+  uses: Avarko/gh-security-toolkit/actions/notify/slack@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     channel: push-to-main
     timestamp: ${{ steps.scan.outputs.timestamp }}
@@ -66,7 +66,7 @@ needs `publish_to: github-pages` (Private Pages, GitHub Enterprise Cloud).
 
 ```yaml
 - name: Notify Slack on changes
-  uses: Avarko/gh-security-toolkit/actions/notify/slack@v2
+  uses: Avarko/gh-security-toolkit/actions/notify/slack@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     channel: push-to-main
     timestamp: ${{ steps.scan.outputs.timestamp }}

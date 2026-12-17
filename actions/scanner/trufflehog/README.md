@@ -55,7 +55,7 @@ jobs:
           fetch-depth: 0          # the base commit must be in the clone
           persist-credentials: false
 
-      - uses: Avarko/gh-security-toolkit/actions/scanner/trufflehog@v2
+      - uses: Avarko/gh-security-toolkit/actions/scanner/trufflehog@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
         with:
           base: ${{ github.event.pull_request.base.sha }}
           head: ${{ github.event.pull_request.head.sha }}
@@ -70,7 +70,7 @@ branch (`before` is all zeros) scans the full history instead.
 - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
   with:
     fetch-depth: 0
-- uses: Avarko/gh-security-toolkit/actions/scanner/trufflehog@v2
+- uses: Avarko/gh-security-toolkit/actions/scanner/trufflehog@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     fail_on_findings: false   # report, don't block, while triaging the backlog
 ```
@@ -85,13 +85,13 @@ includes it (every TruffleHog finding counts as CRITICAL):
 
 ```yaml
 - id: scan
-  uses: Avarko/gh-security-toolkit/actions/scan@v2
-- uses: Avarko/gh-security-toolkit/actions/scanner/trufflehog@v2
+  uses: Avarko/gh-security-toolkit/actions/scan@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
+- uses: Avarko/gh-security-toolkit/actions/scanner/trufflehog@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     scan_type: filesystem
     fail_on_findings: false
     output_dir: ${{ steps.scan.outputs.output-dir }}
-- uses: Avarko/gh-security-toolkit/actions/findings@v2
+- uses: Avarko/gh-security-toolkit/actions/findings@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     scan-dir: ${{ steps.scan.outputs.output-dir }}
 ```

@@ -476,16 +476,16 @@ without Pages, publish each scan as a GitHub Release and let
 
 ```yaml
 - id: scan
-  uses: Avarko/gh-security-toolkit/actions/scan@v2
+  uses: Avarko/gh-security-toolkit/actions/scan@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
 
 - id: findings
-  uses: Avarko/gh-security-toolkit/actions/findings@v2
+  uses: Avarko/gh-security-toolkit/actions/findings@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     scan-dir: ${{ steps.scan.outputs.output-dir }}
     channel: nightly-master      # compared with the newest security-scan-nightly-master-* release
     fail-on: none                # or CRITICAL/HIGH: fail only on NEW findings
 
-- uses: Avarko/gh-security-toolkit/actions/publisher/github-release@v2
+- uses: Avarko/gh-security-toolkit/actions/publisher/github-release@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     outdir: ${{ steps.scan.outputs.output-dir }}
     channel: security-scan-nightly-master
@@ -495,7 +495,7 @@ without Pages, publish each scan as a GitHub Release and let
     prerelease: "true"
     retention_keep: "30"
 
-- uses: Avarko/gh-security-toolkit/actions/notify/slack@v2
+- uses: Avarko/gh-security-toolkit/actions/notify/slack@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     findings: ${{ steps.findings.outputs.findings }}
     slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
@@ -506,7 +506,7 @@ Release assets are visible to everyone who can read the repository, so this
 fits private repositories; for a public one, keep results in Actions
 artifacts (`actions/upload-artifact`) instead.
 
-### Scanning in CI: `actions/scan@v2`
+### Scanning in CI: `actions/scan`
 
 `actions/scan` runs the same scans as `scanx scan`, from the same release of
 `Makefile.scanners`, in the scanner image that release names by digest. It
@@ -536,7 +536,7 @@ jobs:
       - run: docker pull registry.example.com/app@sha256:...
 
       - id: scan
-        uses: Avarko/gh-security-toolkit/actions/scan@v2
+        uses: Avarko/gh-security-toolkit/actions/scan@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
         with:
           image-ref: registry.example.com/app@sha256:...
 
@@ -569,13 +569,41 @@ The vulnerability databases (a few GB unpacked) are fetched on every run into
 `~/.cache/gh-security-toolkit/trivy-db`. Caching that directory with
 `actions/cache` in your own workflow saves most of the download.
 
-**Which ref to pin.** Releases are tagged `v2.x.y`, which never moves, and
-`v2`, which is moved to each new release once it has been tested by hand.
+**Which ref to pin.** Pin by commit, with the release after it, and let
+Dependabot propose each new release:
+
+```yaml
+uses: Avarko/gh-security-toolkit/actions/scan@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
+```
+
+```yaml
+# .github/dependabot.yml
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+```
+
+Every release names its commit on its [release page](https://github.com/Avarko/gh-security-toolkit/releases);
+the examples in this repository pin v2.2.1, so take the newest.
 
 | Pin | You get |
 |---|---|
-| `@v2` | Every compatible release, the run after it is published |
-| `@v2.1.0`, or its commit | Exactly that release; Dependabot proposes the next |
+| The release's commit, `# v2.x.y` after it | Exactly that release, down to every action it calls and the scanner image; Dependabot proposes the next as a pull request. **Recommended** |
+| `@v2.x.y` | The same release by name. Release tags are immutable here, but an organization that requires SHA pins refuses a tag |
+| `@v2` | Every compatible release on your next run after `v2` is moved to it, with no review on your side |
+| `@main` | Every merge, released or not. Do not |
+
+A tag is a pointer that whoever controls this repository's account or tokens
+can move, and a moved tag reaches every caller on its next run. A commit
+cannot be moved, so a new release reaches you only through a pull request
+you merge. `actions/scan` calls no other action, and from v2.2.2 on the
+toolkit's other actions call one another by commit as well, so pinning
+`security-scan` by commit then holds everything it runs too; in earlier
+releases its nested calls follow `v2`. See
+[SECURITY.md](SECURITY.md#6-releasing).
 
 Within v2 the inputs, outputs, file names and the manifest's existing fields
 keep their names, types and meaning. Fields, files, inputs and scanners may be
@@ -644,7 +672,7 @@ jobs:
       # Run security scan - everything in the same job!
       # Config from .gh-security-toolkit/config.yaml is automatically loaded
       - name: Security scan
-        uses: Avarko/gh-security-toolkit/actions/security-scan@v2
+        uses: Avarko/gh-security-toolkit/actions/security-scan@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
         with:
           channel: nightly-master
           scan_filesystem_paths: .                       # Scan the checkout directory
@@ -659,7 +687,7 @@ jobs:
         run: mvn test jacoco:report surefire-report:report
 
       - name: Publish test reports
-        uses: Avarko/gh-security-toolkit/actions/publish-test-reports@v2
+        uses: Avarko/gh-security-toolkit/actions/publish-test-reports@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
         with:
           channel: main
           jacoco_report_path: target/site/jacoco

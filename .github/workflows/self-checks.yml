@@ -28,11 +28,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # The internal references name a commit, which must be in HEAD's history.
+          fetch-depth: 0
 
       - name: "No expressions inside run: bodies"
         run: python3 scripts/check-no-expressions-in-run.py
 
-      - name: Internal action references are pinned
+      - name: Internal action references name one commit
         run: python3 scripts/check-internal-action-refs.py
 
       # Resolves each pin's "# v1.2.3" against the tag it names, which nothing

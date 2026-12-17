@@ -142,11 +142,13 @@ runs:
 
     - name: Cleanup old releases
       if: ${{ inputs.channel != '' && (inputs.retention_keep != '0' || inputs.retention_days != '0') }}
-      # This repository's own release tag, which a self-reference cannot pin by SHA.
-      uses: Avarko/gh-security-toolkit/actions/cleanup/github-release@v2  # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
-      with:
-        channel: ${{ inputs.channel }}
-        retention_keep: ${{ inputs.retention_keep }}
-        retention_days: ${{ inputs.retention_days }}
-        github_token: ${{ inputs.github_token }}
-        exclude_tag: ${{ inputs.tag_name }}
+      # actions/cleanup/github-release's script, from this same release: no
+      # `uses:` of a sibling action, which a caller's pin could not reach.
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github_token }}
+        INPUT_CHANNEL: ${{ inputs.channel }}
+        INPUT_EXCLUDE_TAG: ${{ inputs.tag_name }}
+        INPUT_RETENTION_DAYS: ${{ inputs.retention_days }}
+        INPUT_RETENTION_KEEP: ${{ inputs.retention_keep }}
+      run: '"$GITHUB_ACTION_PATH/../../cleanup/github-release/cleanup.sh"'

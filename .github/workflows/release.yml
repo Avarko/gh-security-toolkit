@@ -1,18 +1,23 @@
 # Publishes a release of the toolkit's actions: the commit on main whose
 # actions/scan/image.ref names the scanner image that was tested by hand.
 #
-# What callers pin to, and what this moves:
-#   v2.x.y  a new, immutable tag (the "Protect release tags" ruleset refuses
-#           to move or delete it), on the git commit and on the image in GHCR
-#   v2      the major tag, moved to the same commit; callers on @v2 get the
-#           release on their next run
+# What callers pin to:
+#   the commit  what SECURITY.md recommends, with "# v2.x.y" after it, which
+#               Dependabot keeps current
+#   v2.x.y      a new tag on that commit and on the image in GHCR, immutable
+#               (the "Protect release tags" ruleset, and immutable releases)
+#   v2          the major tag. This workflow does not move it: GitHub accepts
+#               no workflow token as a bypass of the ruleset that protects it,
+#               so it prints the command for a repository admin to run
 #
 # The image gets a registry tag too, because the GHCR cleanup keeps any image
 # carrying a tag other than sha-<commit> and would otherwise delete a
 # released image once newer builds pushed it out of the newest five.
 #
-# Before running this: the release pull request that sets image.ref has been
-# merged, and the image has been tried with scanx and with this action.
+# Before running this: the release pull request that sets image.ref and the
+# internal action references has been merged, and the image has been tried
+# with scanx and with this action. The job waits for approval in the
+# "release" environment.
 name: "[Internal] Release actions"
 
 on:
@@ -42,6 +47,9 @@ jobs:
     name: Release v${{ inputs.version }}
     needs: [test]
     runs-on: ubuntu-24.04
+    # Required reviewers and the main branch only, set in the repository's
+    # settings: anyone who can dispatch a workflow can start this one.
+    environment: release
     permissions:
       contents: write      # the tags and the GitHub release
       packages: write      # the registry tag on the released image
@@ -95,6 +103,13 @@ jobs:
             echo "move_major=$move_major"
             echo "major=v${VERSION%%.*}"
           } >> "$GITHUB_OUTPUT"
+
+      # The actions security-scan and the others call by SHA are the base
+      # commit's copies. They must be this release's actions, calling no
+      # sibling of their own, or a caller pinning this release would run
+      # something else underneath it.
+      - name: Check the internal action references
+        run: python3 scripts/check-internal-action-refs.py --release
 
       - name: Read the pinned image
         id: image
@@ -184,7 +199,7 @@ jobs:
           fi
           echo "ghcr.io/${repo}:${TAG} -> $DIGEST"
 
-      - name: Tag the release and move the major tag
+      - name: Tag the release
         env:
           TAG: ${{ steps.version.outputs.tag }}
           MAJOR: ${{ steps.version.outputs.major }}
@@ -198,13 +213,23 @@ jobs:
             git tag -a "$TAG" -m "$TAG" -m "Scanner image: $IMAGE" HEAD
             git push origin "refs/tags/$TAG"
           fi
-          # Moving the major tag is the release reaching callers on @v2.
+          echo "$TAG -> $(git rev-parse HEAD)"
+          # The major tag is moved by a repository admin, the one role its
+          # ruleset lets through; a workflow token cannot be.
           if [ "$MOVE_MAJOR" = true ]; then
-            git tag -f -a "$MAJOR" -m "$MAJOR -> $TAG" HEAD
-            git push -f origin "refs/tags/$MAJOR"
-            echo "$TAG and $MAJOR -> $(git rev-parse HEAD)"
+            {
+              echo "### Move \`$MAJOR\` to $TAG"
+              echo
+              echo "Callers on \`@$MAJOR\` get this release once a repository admin runs, in a clone of this repository:"
+              echo
+              echo '```'
+              echo "git fetch origin tag $TAG"
+              echo "git tag -f -a $MAJOR -m \"$MAJOR -> $TAG\" $TAG^{commit}"
+              echo "git push -f origin refs/tags/$MAJOR"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "$TAG -> $(git rev-parse HEAD); $MAJOR not moved"
+            echo "$MAJOR stays where it is: a newer release exists."
           fi
 
       - name: Create the GitHub release
@@ -222,10 +247,17 @@ jobs:
         run: |
           set -euo pipefail
           {
+            commit=$(git rev-parse HEAD)
+            echo "Pin it by commit, with the version after it for Dependabot:"
+            echo
+            echo '```yaml'
+            echo "uses: Avarko/gh-security-toolkit/actions/scan@${commit}  # ${TAG}"
+            echo '```'
+            echo
             if [ "$MOVE_MAJOR" = true ]; then
-              echo "Callers on \`actions/scan@${MAJOR}\` get this release on their next run; pin \`@${TAG}\` or this commit to choose when."
+              echo "\`${MAJOR}\` is moved to this release by hand, after it is published."
             else
-              echo "\`${MAJOR}\` points at a newer release; pin \`@${TAG}\` or this commit to use this one."
+              echo "\`${MAJOR}\` points at a newer release."
             fi
             echo
             echo "| | |"

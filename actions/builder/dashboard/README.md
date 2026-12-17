@@ -6,7 +6,7 @@ Builds the React+Remix security dashboard SPA from `dashboard/` directory.
 
 ```yaml
 - name: Build Dashboard
-  uses: Avarko/gh-security-toolkit/actions/builder/dashboard@v2
+  uses: Avarko/gh-security-toolkit/actions/builder/dashboard@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     node-version: '24'  # Optional, defaults to 24
 ```
