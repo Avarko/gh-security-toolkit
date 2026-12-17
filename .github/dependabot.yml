@@ -44,10 +44,12 @@ updates:
     ignore:
       # Our own actions call their siblings at one commit, the base the
       # release is prepared from; a release pull request moves them all
-      # together. Dependabot would move each to the newest tag on its own.
+      # together. That commit has no tag, so Dependabot would move each to
+      # main's head on its own.
       # See SECURITY.md F-6 and scripts/check-internal-action-refs.py, which
       # fails the build if they drift apart.
       - dependency-name: Avarko/gh-security-toolkit/*
+      - dependency-name: Avarko/gh-security-toolkit   # the root form, no path
 
       # jbangdev/setup-jbang was ignored here for one commit and then deleted
       # instead, so no rule is needed for it. The reasoning is worth keeping in

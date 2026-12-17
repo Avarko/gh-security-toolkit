@@ -58,9 +58,10 @@ RELEASE_MAY_CHANGE = re.compile(r"actions/scan/image\.ref|.*\.md", re.DOTALL)
 
 
 def git(*args, text=True):
-    return subprocess.run(
-        ["git", *args], check=True, capture_output=True, text=text
-    ).stdout
+    # surrogateescape: a file name that is not UTF-8 passes through to the
+    # next git call intact instead of stopping the check.
+    out = subprocess.run(["git", *args], check=True, capture_output=True).stdout
+    return out.decode("utf-8", "surrogateescape") if text else out
 
 
 def is_action_file(path):

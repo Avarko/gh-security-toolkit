@@ -322,7 +322,9 @@ full SHA: the commit on main a release is prepared from (§6), which carries the
 same actions as the release. The actions they name call no sibling of their own
 -- the Pages publisher builds the dashboard itself, and the Releases publisher
 runs the cleanup action's script rather than the action -- so a caller who pins
-a release by commit has pinned everything that runs.
+a release by commit has pinned all of the toolkit's own code that runs (not what
+is fetched at run time, such as Node, npm packages, JBang dependencies or the
+vulnerability databases).
 `scripts/check-internal-action-refs.py` keeps the references on one commit in
 main's history, and with `--release`, run by the release workflow, refuses a
 release whose base differs from it in anything that runs. `actions/scan` calls
