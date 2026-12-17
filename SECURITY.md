@@ -474,15 +474,15 @@ A release is three steps, each of which someone decides:
    the action against a project with known findings on both architectures, so
    a scan that silently reads nothing fails there.
 2. **`[Internal] Release actions`** (`release.yml`), dispatched from main with
-   the version and approved in the `release` environment (required
-   reviewers, `main` only; GitHub creates an environment that does not exist
-   yet with no protection, so it is set up before the first run). It checks that the
+   the version and approved in the `release` environment (required reviewers,
+   `main` only; GitHub creates an environment that does not exist yet with no
+   protection, so it is set up before the first run). It checks that the
    internal references name a base with this release's actions
-   (`check-internal-action-refs.py --release`), that the image's provenance
-   and SBOM were signed by this repository's build workflow from main, and
-   that the image was built from main's history. It tags the image `v2.x.y` in
-   GHCR (which the GHCR cleanup keeps), creates the `v2.x.y` git tag and a
-   GitHub release naming the commit to pin, the image and the tool versions.
+   (`check-internal-action-refs.py --release`), that the image's provenance and
+   SBOM were signed by this repository's build workflow from main, and that the
+   image was built from main's history. It tags the image `v2.x.y` in GHCR
+   (which the GHCR cleanup keeps), creates the `v2.x.y` git tag and a GitHub
+   release naming the commit to pin, the image and the tool versions.
 3. **Moving `v2`**, by a repository admin, with the commands the workflow
    prints in its summary.
 
