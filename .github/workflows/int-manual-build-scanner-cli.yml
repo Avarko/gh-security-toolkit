@@ -402,21 +402,23 @@ jobs:
           # registry's gzip makes the two nearly the same download (about
           # 38 MB against 36); unpacked takes about 90 MB more on disk.
           #
-          # v3.99.9 (2026-11-12) replaced v3.99.8, whose go-jose v4.1.4 and
-          # x/net v0.60.0 were high (CVE-2026-116587, CVE-2026-78661). v3.99.9
-          # is built with go1.27.4 with go-jose v4.1.6 and x/net v0.62.0, and
-          # unpacked Trivy finds no fixed high or critical in it. It still
-          # carries docker/docker v28.5.2 CVE-2026-41567 and -42306, which no
-          # release fixes. Pinned at one day old, an exception to the
-          # three-week rule for that reason, as v3.99.8 was.
-          ver_trufflehog=v3.99.9
-          sha_trufflehog_amd64=12050095c8063bf4d34f9f6cbce6ba9fa8d0deea9d503d0570364feba093658e
-          sha_trufflehog_arm64=778b1913196dc9b9234e8fd366f64387efeb08c01930a1d2110dcb2ffd07e68b
+          # v3.100.2 (2026-12-17) replaced v3.99.9, whose go1.27.4 and x/net
+          # v0.62.0 carry Go's December highs (CVE-2026-97044 to -97053, fixed
+          # in go1.27.5 and x/net v0.64.0). v3.100.2 is built with go1.27.5,
+          # x/net v0.64.0, go-jose v4.1.6 and compress v1.20.5 on both
+          # architectures, no longer links docker/docker (so the unfixed
+          # CVE-2026-41567 and -42306 are gone too), and unpacked Trivy finds
+          # no high or critical in it, fixed or not. Pinned on its release
+          # day, an exception to the three-week rule for those highs, as
+          # v3.99.9 and v3.99.8 were.
+          ver_trufflehog=v3.100.2
+          sha_trufflehog_amd64=95768c11ecada399e88df145e9ea00fee3a83f473a63498892b492b168b06ee6
+          sha_trufflehog_arm64=50c31206b9a4e8db118b673af3085d5b4d326d73e472219232724bf0a2685a63
           # The unpacked binaries, as upx -d below makes them: it gives the
           # same bytes on every run, so a different result means a different
           # upx or input, and the build stops rather than ship it.
-          sha_trufflehog_unpacked_amd64=55ecd7e5d8fb50cb3a9c5cb6f4fb653d7ec9935afc956bbdd8eed26497e9309a
-          sha_trufflehog_unpacked_arm64=55fd43cb96790228bcc63208d0c94402ea10aedf15489b92b1c025a7d1e5adb7
+          sha_trufflehog_unpacked_amd64=2d2667860545e3fb7ffbb9f08a19850363f2e37dea32867ebc0d945f4d71301d
+          sha_trufflehog_unpacked_arm64=ec3ae5adb63b44d6f3752bea3c049b845a4e66a3a101edbfc4dd7b2036cb2dfd
           echo "ver_trufflehog=$ver_trufflehog" >> "$GITHUB_OUTPUT"
 
           # UPX, to unpack them: build only, never in the image. Pinned by
