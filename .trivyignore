@@ -43,7 +43,34 @@ CVE-2026-59951 exp:2027-01-15
 # entry comes back once either tool has had time to ship a fix.
 # The ID is ignored in every binary, not only these two. TruffleHog is the
 # one that does decode zstd from untrusted input (archives in a scanned
-# repository); v3.99.9 has compress v1.20.3, but a TruffleHog bump before
+# repository); v3.100.2 has compress v1.20.5, but a TruffleHog bump before
 # this expires must be checked for it by hand, as the self-check will not.
 # HIGH   GHSA-fpmh-frq8-7rj8  zstd: panic on two-block frames
 CVE-2026-116591 exp:2027-01-15
+
+# Go's December security release: the standard library (net/http, mime,
+# the IDNA hostname conversion, TLS through an HTTPS proxy) and x/net, fixed
+# in go1.27.5 and x/net v0.64.0. Trivy v0.77.0 (go1.27.4, x/net v0.62.0) is
+# the newest release; Trivy's main already has x/net v0.64.0, so the next
+# release should carry both. cosign v3.1.6 has go1.27.3 and x/net v0.62.0;
+# v3.1.7, out the day these were published, takes x/net v0.64.0 but is
+# still built with go1.27.3, so it would not clear the stdlib ones and is
+# not taken for that alone. TruffleHog v3.100.2 and trivy-db-helper
+# helper-v1.4.1 are built with go1.27.5 and need none of this. In Trivy and
+# cosign these are reached as HTTP and TLS clients of registries, the
+# vulnerability databases and Sigstore, which the toolkit already trusts to
+# serve what it verifies; the effect is mostly memory or CPU exhaustion,
+# and no HTTPS proxy is used. They expire so they come back if neither tool
+# has shipped a release built with go1.27.5 by then.
+# HIGH   IDNA hostname conversion does not limit its input size
+CVE-2026-97044 exp:2027-01-15
+# HIGH   net/http: a backend sending very many trailers exhausts memory
+CVE-2026-97047 exp:2027-01-15
+# HIGH   mime: a crafted Content-Type or Content-Disposition header
+CVE-2026-97048 exp:2027-01-15
+# HIGH   mime: a small Content-Disposition field or file name
+CVE-2026-97049 exp:2027-01-15
+# HIGH   ReportErrorsWithLegacySemantics(true) option
+CVE-2026-97050 exp:2027-01-15
+# HIGH   an HTTPS proxy can observe content it should not
+CVE-2026-97053 exp:2027-01-15
