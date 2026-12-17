@@ -3,8 +3,10 @@ description: >
   Turns the reports in a scan output directory (actions/scan, and optionally
   the TruffleHog action's trufflehog.json) into findings.json and FINDINGS.md,
   compared with the previous scan of the same channel. Works on any GitHub
-  plan: the previous scan is read from the channel's latest GitHub Release
-  (actions/publisher/github-release), or from a file you give it.
+  plan: the previous scan is read from the channel's latest Actions artifact
+  (baseline: artifact, saved by this action with save-baseline), from its
+  latest GitHub Release (baseline: release, published by
+  actions/publisher/github-release), or from a file you give it.
 
 inputs:
   scan-dir:
@@ -12,9 +14,39 @@ inputs:
     required: true
   channel:
     description: >
-      Channel whose previous scan to compare with. Releases of the channel
-      are tagged security-scan-<channel>-*. Empty: no comparison unless
+      Channel whose previous scan to compare with. Its artifacts are named
+      security-findings-<channel>; its releases are tagged
+      security-scan-<channel>-*. Empty: no comparison unless
       previous-findings is given.
+    required: false
+    default: ""
+  baseline:
+    description: >
+      Where the channel's previous scan is kept. 'release': the newest
+      GitHub Release tagged security-scan-<channel>-* (contents: read).
+      'artifact': the newest unexpired Actions artifact
+      security-findings-<channel> uploaded by an earlier run on
+      baseline-branch of this repository (actions: read); no tags, no write
+      permission. Artifacts expire (90 days by default), so a scheduled run
+      keeps the baseline fresh.
+    required: false
+    default: "release"
+  save-baseline:
+    description: >
+      'true': upload this scan's findings.json as the artifact
+      security-findings-<channel>, the baseline for the next run. Needs
+      baseline: artifact and a channel. Set it only on runs of
+      baseline-branch (for example push and schedule, not pull_request);
+      artifacts from other branches are not read anyway. Not uploaded when
+      fail-on fails the step.
+    required: false
+    default: "false"
+  baseline-branch:
+    description: "baseline: artifact reads only artifacts from runs on this branch. Default: the repository's default branch."
+    required: false
+    default: ""
+  baseline-retention-days:
+    description: "Days to keep a saved baseline artifact (1-90, at most the repository's limit). Empty: the repository's default."
     required: false
     default: ""
   previous-findings:
@@ -30,7 +62,7 @@ inputs:
     required: false
     default: "none"
   github-token:
-    description: "Token that can read releases (contents: read)."
+    description: "Token that can read releases (contents: read) or Actions artifacts (actions: read), depending on baseline."
     required: false
     default: ${{ github.token }}
 
@@ -60,6 +92,12 @@ runs:
         INPUT_CHANNEL: ${{ inputs.channel }}
         INPUT_PREVIOUS: ${{ inputs.previous-findings }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_BASELINE: ${{ inputs.baseline }}
+        INPUT_SAVE_BASELINE: ${{ inputs.save-baseline }}
+        INPUT_BASELINE_BRANCH: ${{ inputs.baseline-branch }}
+        INPUT_RETENTION: ${{ inputs.baseline-retention-days }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        REPOSITORY_ID: ${{ github.repository_id }}
         FINDINGS_CHANNEL: ${{ inputs.channel }}
       run: |
         set -euo pipefail
@@ -70,12 +108,88 @@ runs:
           CRITICAL|HIGH|MEDIUM|LOW|none) ;;
           *) echo "::error::fail-on must be CRITICAL, HIGH, MEDIUM, LOW or none, not '$INPUT_FAIL_ON'"; exit 1 ;;
         esac
+        case "$INPUT_BASELINE" in
+          release|artifact) ;;
+          *) echo "::error::baseline must be release or artifact, not '$INPUT_BASELINE'"; exit 1 ;;
+        esac
+        case "$INPUT_SAVE_BASELINE" in
+          true|false) ;;
+          *) echo "::error::save-baseline must be true or false, not '$INPUT_SAVE_BASELINE'"; exit 1 ;;
+        esac
+        if [ -n "$INPUT_CHANNEL" ] && ! [[ $INPUT_CHANNEL =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,34}$ ]]; then
+          echo "::error::channel '$INPUT_CHANNEL' is not a valid channel name"; exit 1
+        fi
+        if [ "$INPUT_SAVE_BASELINE" = true ]; then
+          [ "$INPUT_BASELINE" = artifact ] || { echo "::error::save-baseline needs baseline: artifact (with baseline: release, actions/publisher/github-release keeps the baseline)"; exit 1; }
+          [ -n "$INPUT_CHANNEL" ] || { echo "::error::save-baseline needs a channel"; exit 1; }
+        fi
+        if [ -n "$INPUT_RETENTION" ] && ! [[ $INPUT_RETENTION =~ ^([1-9]|[1-8][0-9]|90)$ ]]; then
+          echo "::error::baseline-retention-days must be 1-90, not '$INPUT_RETENTION'"; exit 1
+        fi
 
         prev="$INPUT_PREVIOUS"
-        if [ -z "$prev" ] && [ -n "$INPUT_CHANNEL" ]; then
-          if ! [[ $INPUT_CHANNEL =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,34}$ ]]; then
-            echo "::error::channel '$INPUT_CHANNEL' is not a valid channel name"; exit 1
+        prev_dir="${RUNNER_TEMP}/findings-previous-${GITHUB_RUN_ID:-0}"
+        if [ -z "$prev" ] && [ -n "$INPUT_CHANNEL" ] && [ "$INPUT_BASELINE" = artifact ]; then
+          # Newest unexpired artifact security-findings-<channel> from an
+          # earlier run on the baseline branch of this repository.
+          #
+          # Only that branch, and only runs of this repository: a pull
+          # request runs its own version of the workflow, and one from a
+          # fork (even of a branch named like the default branch) could
+          # otherwise upload a doctored baseline that marks its findings as
+          # known. The current run is skipped too: a re-run would compare
+          # with its own first attempt and could miss what is new.
+          #
+          # A failed API call fails the step, as for releases below.
+          branch="${INPUT_BASELINE_BRANCH:-$DEFAULT_BRANCH}"
+          if [ -z "$branch" ]; then
+            branch=$(gh api "repos/${GITHUB_REPOSITORY}" | jq -r '.default_branch // ""') \
+              || { echo "::error::could not read the default branch of ${GITHUB_REPOSITORY}"; exit 1; }
           fi
+          [ -n "$branch" ] || { echo "::error::could not tell the default branch; set baseline-branch"; exit 1; }
+          [ -n "$REPOSITORY_ID" ] || { echo "::error::github.repository_id is empty"; exit 1; }
+          name="security-findings-${INPUT_CHANNEL}"
+          rm -rf "$prev_dir"; mkdir -p "$prev_dir"
+          listing=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100") \
+            || { echo "::error::could not list the Actions artifacts of ${GITHUB_REPOSITORY}; the token needs actions: read"; exit 1; }
+          # --paginate prints one JSON document per page; -s joins them.
+          # Newest first; size capped so a stray huge artifact is not
+          # downloaded. awk, not head, under pipefail (see below).
+          ids=$(printf '%s\n' "$listing" | jq -rs \
+            --arg name "$name" --arg branch "$branch" \
+            --argjson repo "$REPOSITORY_ID" --argjson run "${GITHUB_RUN_ID:-0}" '
+            [.[].artifacts[]?
+             | select(.name == $name and (.expired | not)
+                 and .workflow_run.head_branch == $branch
+                 and .workflow_run.repository_id == $repo
+                 and .workflow_run.head_repository_id == $repo
+                 and .workflow_run.id != $run
+                 and .size_in_bytes <= 52428800)]
+            | sort_by(.created_at) | reverse | .[] | "\(.id)\t\(.workflow_run.id)"' | awk 'NR <= 5')
+          while IFS=$'\t' read -r id run_id; do
+            [ -n "$id" ] || continue
+            [[ $id =~ ^[0-9]+$ ]] || { echo "::error::unexpected artifact id '$id'"; exit 1; }
+            gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}/zip" > "$prev_dir/artifact.zip" \
+              || { echo "::error::could not download artifact $id ($name)"; exit 1; }
+            rm -f "$prev_dir/findings.json"
+            # One member read by name: nothing else in the zip is extracted.
+            if ! unzip -p "$prev_dir/artifact.zip" findings.json > "$prev_dir/findings.json" 2>/dev/null; then
+              echo "::warning::artifact $id ($name) has no findings.json; skipped"
+              continue
+            fi
+            if [ "$(jq -r '.channel // ""' "$prev_dir/findings.json" 2>/dev/null)" = "$INPUT_CHANNEL" ]; then
+              prev="$prev_dir/findings.json"
+              echo "Comparing with artifact $name of run $run_id"
+              break
+            fi
+          done <<<"$ids"
+          rm -f "$prev_dir/artifact.zip"
+          if [ -z "$prev" ] && [ -n "$ids" ]; then
+            echo "::warning::none of the newest artifacts named $name has a findings.json of channel '$INPUT_CHANNEL'; nothing to compare with"
+          elif [ -z "$prev" ]; then
+            echo "No previous scan: no artifact $name from a run on $branch; nothing to compare with"
+          fi
+        elif [ -z "$prev" ] && [ -n "$INPUT_CHANNEL" ]; then
           # Newest release of the channel that carries a findings.json. The
           # release this run is about to create does not exist yet, so the
           # newest one is the previous scan. Releases created before this
@@ -90,7 +204,6 @@ runs:
           # would turn off the comparison, and with it fail-on and Slack,
           # while the step stayed green.
           prefix="security-scan-${INPUT_CHANNEL}-"
-          prev_dir="${RUNNER_TEMP}/findings-previous-${GITHUB_RUN_ID:-0}"
           rm -rf "$prev_dir"; mkdir -p "$prev_dir"
           listing=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
             --jq '.[] | select(.draft | not) | [.created_at, .tag_name, ([.assets[].name] | index("findings.json") != null)] | @tsv') \
@@ -145,3 +258,13 @@ runs:
             exit 1
           fi
         fi
+
+    - name: Save findings.json as the next run's baseline
+      if: inputs.save-baseline == 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+      with:
+        name: security-findings-${{ inputs.channel }}
+        path: ${{ steps.run.outputs.findings }}
+        retention-days: ${{ inputs.baseline-retention-days }}
+        if-no-files-found: error
+        overwrite: true

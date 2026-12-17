@@ -470,20 +470,63 @@ See [Ignoring findings (`.trivyignore`)](#ignoring-findings-trivyignore) below f
 
 ### Without GitHub Pages: history, gating and Slack on any plan
 
-`actions/scan` publishes nothing. To keep a history and alert on regressions
-without Pages, publish each scan as a GitHub Release and let
-`actions/findings` compare with the previous one:
+`actions/scan` publishes nothing. To alert on regressions without Pages,
+`actions/findings` compares each scan with the previous one of the same
+channel. That baseline is kept in one of two places.
+
+**Actions artifact** (`baseline: artifact`): runs on the default branch save
+their `findings.json` as an artifact named `security-findings-<channel>`; the
+next run, on any branch, compares with the newest one. It adds no tags or
+releases to the repository and needs `actions: read`, not `contents: write`.
 
 ```yaml
-- id: scan
-  uses: Avarko/gh-security-toolkit/actions/scan@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
+permissions:
+  contents: read
+  actions: read          # find the previous scan's artifact
 
+steps:
+  - id: scan
+    uses: Avarko/gh-security-toolkit/actions/scan@v2
+
+  - id: findings
+    uses: Avarko/gh-security-toolkit/actions/findings@v2
+    with:
+      scan-dir: ${{ steps.scan.outputs.output-dir }}
+      channel: master
+      baseline: artifact
+      # Save only from the default branch: a pull request's scan is not a
+      # baseline. Artifacts from other branches are never read anyway.
+      save-baseline: ${{ github.ref == 'refs/heads/master' && github.event_name != 'pull_request' }}
+      fail-on: none      # or CRITICAL/HIGH: fail only on NEW findings
+
+  - if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    uses: Avarko/gh-security-toolkit/actions/notify/slack@v2
+    with:
+      findings: ${{ steps.findings.outputs.findings }}
+      slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
+      notify_on: high_and_critical
+```
+
+Only artifacts uploaded by runs of this repository on its default branch
+(or `baseline-branch`) are read: a pull request runs its own copy of the
+workflow, and one from a fork could otherwise upload a baseline that hides
+its findings. Artifacts expire, 90 days by default
+(`baseline-retention-days`), so run the workflow on a schedule; when the
+newest has expired, the next run has nothing to compare with and becomes the
+new baseline. When `fail-on` fails the step, the scan is not saved, so the
+regression keeps failing until it is fixed or accepted.
+
+**GitHub Release** (`baseline: release`, the default): publish each scan with
+`actions/publisher/github-release`, which also keeps the reports as release
+assets. Each release adds a `security-scan-<channel>-*` tag to the repository,
+next to its own version tags, and needs `contents: write`:
+
+```yaml
 - id: findings
   uses: Avarko/gh-security-toolkit/actions/findings@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     scan-dir: ${{ steps.scan.outputs.output-dir }}
     channel: nightly-master      # compared with the newest security-scan-nightly-master-* release
-    fail-on: none                # or CRITICAL/HIGH: fail only on NEW findings
 
 - uses: Avarko/gh-security-toolkit/actions/publisher/github-release@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
@@ -494,17 +537,11 @@ without Pages, publish each scan as a GitHub Release and let
     body_file: ${{ steps.findings.outputs.summary }}
     prerelease: "true"
     retention_keep: "30"
-
-- uses: Avarko/gh-security-toolkit/actions/notify/slack@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
-  with:
-    findings: ${{ steps.findings.outputs.findings }}
-    slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
-    notify_on: high_and_critical
 ```
 
-Release assets are visible to everyone who can read the repository, so this
-fits private repositories; for a public one, keep results in Actions
-artifacts (`actions/upload-artifact`) instead.
+Artifacts and release assets alike can be read by everyone who can read the
+repository (artifacts of a public repository by any signed-in user), so this
+fits private repositories best.
 
 ### Scanning in CI: `actions/scan`
 
@@ -802,7 +839,7 @@ gh-security-toolkit/
 | **`actions/scan`** | Runs scanx's scans from the pinned scanner image; native JSON reports and a manifest, no publishing |
 | **`actions/security-scan`** | Main composite action: runs Trivy + Semgrep, summarizes, publishes |
 | **`actions/publish-test-reports`** | Publishes JaCoCo/Surefire test reports to GitHub Pages |
-| **`actions/findings`** | Normalises scan reports into `findings.json` + `FINDINGS.md`, diffs against the channel's previous GitHub Release by finding identity, optional `fail-on` gate for new findings. No Pages needed |
+| **`actions/findings`** | Normalises scan reports into `findings.json` + `FINDINGS.md`, diffs against the channel's previous scan (Actions artifact or GitHub Release) by finding identity, optional `fail-on` gate for new findings. No Pages needed |
 | **`actions/notify/slack`** | Slack message on new findings (`findings:` input, any plan) or on count changes in Pages scan history |
 
 ### Scanners
