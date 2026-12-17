@@ -478,6 +478,10 @@ channel. That baseline is kept in one of two places.
 their `findings.json` as an artifact named `security-findings-<channel>`; the
 next run, on any branch, compares with the newest one. It adds no tags or
 releases to the repository and needs `actions: read`, not `contents: write`.
+`baseline: artifact` and `save-baseline` arrive in the first release after
+v2.2.1: pin that release's commit (see [Which ref to
+pin](#scanning-in-ci-actionsscan)). An older release ignores them with only a
+warning and keeps comparing with GitHub Releases.
 
 ```yaml
 permissions:
@@ -486,10 +490,10 @@ permissions:
 
 steps:
   - id: scan
-    uses: Avarko/gh-security-toolkit/actions/scan@v2
+    uses: Avarko/gh-security-toolkit/actions/scan@<release commit>  # v2.x.y
 
   - id: findings
-    uses: Avarko/gh-security-toolkit/actions/findings@v2
+    uses: Avarko/gh-security-toolkit/actions/findings@<release commit>  # v2.x.y
     with:
       scan-dir: ${{ steps.scan.outputs.output-dir }}
       channel: master
@@ -500,7 +504,7 @@ steps:
       fail-on: none      # or CRITICAL/HIGH: fail only on NEW findings
 
   - if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
-    uses: Avarko/gh-security-toolkit/actions/notify/slack@v2
+    uses: Avarko/gh-security-toolkit/actions/notify/slack@<release commit>  # v2.x.y
     with:
       findings: ${{ steps.findings.outputs.findings }}
       slack_webhook_url: ${{ secrets.SLACK_WEBHOOK_URL }}
