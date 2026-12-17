@@ -17,8 +17,10 @@ Compares security scan results with the previous run and sends Slack notificatio
 Give it the `findings.json` from `actions/findings`. It notifies when there
 are **new** findings at the `notify_on` threshold -- compared finding by
 finding, so one CVE fixed and another introduced in the same run is still
-reported. The previous scan is read from the channel's latest GitHub Release,
-so publish each scan with `actions/publisher/github-release`.
+reported. `actions/findings` reads the previous scan from the channel's
+newest Actions artifact (`baseline: artifact` with `save-baseline`) or GitHub
+Release (`actions/publisher/github-release`); see "Without GitHub Pages" in
+the toolkit README.
 
 ```yaml
 - id: findings

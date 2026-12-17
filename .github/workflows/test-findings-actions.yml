@@ -255,3 +255,155 @@ jobs:
         env:
           HAS_CHANGES: ${{ steps.slack.outputs.has_changes }}
         run: '[ "$HAS_CHANGES" = true ] || { echo "::error::has_changes should be true"; exit 1; }'
+
+  findings-artifact:
+    name: actions/findings, Actions-artifact baseline
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A stand-in for gh that serves an artifact listing with decoys around
+      # the one real baseline, and records what it was asked for. Which
+      # artifact is taken is the point; GitHub's API is not under test.
+      - name: Artifacts, real and decoys, behind a stub gh
+        id: fixture
+        env:
+          REPO_ID: ${{ github.repository_id }}
+        run: |
+          set -euo pipefail
+          stub="$RUNNER_TEMP/ghstub"; mkdir -p "$stub/bin"
+          prev="$RUNNER_TEMP/a-prev"; cur="$RUNNER_TEMP/a-cur"; mkdir -p "$prev" "$cur"
+          vuln() { jq -n --arg id "$1" --arg sev "$2" '{VulnerabilityID: $id, PkgName: "org.example:lib", InstalledVersion: "1.0", FixedVersion: "1.1", Severity: $sev}'; }
+          jq -n --argjson a "$(vuln CVE-2000-0001 HIGH)" --argjson b "$(vuln CVE-2000-0002 MEDIUM)" \
+            '{SchemaVersion: 2, Results: [{Target: "pom.xml", Vulnerabilities: [$a, $b]}]}' > "$prev/trivy-fs.json"
+          jq -n --argjson a "$(vuln CVE-2000-0001 HIGH)" --argjson c "$(vuln CVE-2000-0003 CRITICAL)" \
+            '{SchemaVersion: 2, Results: [{Target: "pom.xml", Vulnerabilities: [$a, $c]}]}' > "$cur/trivy-fs.json"
+          artifact() {  # id, channel, scan dir
+            local d="$stub/art-$1"; mkdir -p "$d"; cp "$3/trivy-fs.json" "$d/"
+            FINDINGS_CHANNEL="$2" ./actions/findings/findings.sh "$d" >/dev/null
+            (cd "$d" && python3 -m zipfile -c "$stub/art-$1.zip" findings.json)
+          }
+          artifact 3 ci "$prev"      # the baseline
+          artifact 5 other "$prev"   # right name, but another channel's findings
+          # Doctored: today's findings, so nothing would be new. Served under
+          # every decoy id; none of them may be downloaded at all.
+          for id in 6 7 8 9; do artifact "$id" ci "$cur"; done
+          entry() {  # id, created_at, branch, repository_id, head_repository_id, run id, expired
+            jq -n --argjson id "$1" --arg c "$2" --arg b "$3" --argjson r "$4" --argjson h "$5" --argjson run "$6" --argjson e "$7" \
+              '{id: $id, name: "security-findings-ci", size_in_bytes: 900, expired: $e, created_at: $c,
+                workflow_run: {id: $run, repository_id: $r, head_repository_id: $h, head_branch: $b}}'
+          }
+          run="$GITHUB_RUN_ID"; fork=$((REPO_ID + 1))
+          # Two pages, as gh --paginate prints them.
+          {
+            jq -n --argjson a "$(entry 9 2026-01-09T00:00:00Z main "$REPO_ID" "$fork" 109 false)" \
+                  --argjson b "$(entry 8 2026-01-08T00:00:00Z feature "$REPO_ID" "$REPO_ID" 108 false)" \
+                  --argjson c "$(entry 7 2026-01-07T00:00:00Z main "$REPO_ID" "$REPO_ID" "$run" false)" \
+                  '{total_count: 6, artifacts: [$a, $b, $c]}'
+            jq -n --argjson a "$(entry 6 2026-01-06T00:00:00Z main "$REPO_ID" "$REPO_ID" 106 true)" \
+                  --argjson b "$(entry 5 2026-01-05T00:00:00Z main "$REPO_ID" "$REPO_ID" 105 false)" \
+                  --argjson c "$(entry 3 2026-01-03T00:00:00Z main "$REPO_ID" "$REPO_ID" 103 false)" \
+                  '{total_count: 6, artifacts: [$a, $b, $c]}'
+          } > "$stub/listing-all.json"
+          jq -c 'del(.artifacts[] | select(.id == 3 or .id == 5))' "$stub/listing-all.json" > "$stub/listing-decoys.json"
+          cp "$stub/listing-all.json" "$stub/listing.json"
+          cat > "$stub/bin/gh" <<'GH'
+          #!/usr/bin/env bash
+          stub="$RUNNER_TEMP/ghstub"
+          printf '%s\n' "$*" >> "$stub/calls"
+          case "$*" in
+            "api --paginate repos/$GITHUB_REPOSITORY/actions/artifacts?name=security-findings-ci&per_page=100")
+              [ ! -e "$stub/fail" ] || exit 1
+              cat "$stub/listing.json" ;;
+            "api repos/$GITHUB_REPOSITORY/actions/artifacts/"*"/zip")
+              id="${2#"repos/$GITHUB_REPOSITORY/actions/artifacts/"}"; cat "$stub/art-${id%/zip}.zip" ;;
+            *) echo "stub gh: unexpected call: $*" >&2; exit 2 ;;
+          esac
+          GH
+          chmod +x "$stub/bin/gh"
+          echo "$stub/bin" >> "$GITHUB_PATH"
+          echo "cur=$cur" >> "$GITHUB_OUTPUT"
+
+      - name: Compared with the newest artifact from this repository's branch
+        id: f
+        uses: ./actions/findings
+        with:
+          scan-dir: ${{ steps.fixture.outputs.cur }}
+          channel: ci
+          baseline: artifact
+          baseline-branch: main
+
+      - name: Check it took artifact 3 and opened no decoy
+        env:
+          F: ${{ steps.f.outputs.findings }}
+          HAS_PREV: ${{ steps.f.outputs.has-previous }}
+        run: |
+          set -euo pipefail
+          cat "$RUNNER_TEMP/ghstub/calls"
+          [ "$HAS_PREV" = true ] || { echo "::error::has-previous should be true"; exit 1; }
+          [ "$(jq -c '[.comparison.new[].id]' "$F")" = '["CVE-2000-0003"]' ] || { echo "::error::wrong new findings"; jq .comparison "$F"; exit 1; }
+          [ "$(jq -c '[.comparison.fixed[].id]' "$F")" = '["CVE-2000-0002"]' ] || { echo "::error::wrong fixed findings"; exit 1; }
+          downloads=$(grep -o 'artifacts/[0-9]*/zip' "$RUNNER_TEMP/ghstub/calls" | tr '\n' ' ')
+          [ "$downloads" = "artifacts/5/zip artifacts/3/zip " ] || { echo "::error::downloaded: $downloads (expected 5, then 3)"; exit 1; }
+
+      - name: Only decoys
+        run: cp "$RUNNER_TEMP/ghstub/listing-decoys.json" "$RUNNER_TEMP/ghstub/listing.json"
+
+      - name: No baseline to compare with
+        id: none
+        uses: ./actions/findings
+        with:
+          scan-dir: ${{ steps.fixture.outputs.cur }}
+          channel: ci
+          baseline: artifact
+          baseline-branch: main
+
+      - name: Check nothing was compared
+        env:
+          HAS_PREV: ${{ steps.none.outputs.has-previous }}
+          NEW_HC: ${{ steps.none.outputs.new-high-critical }}
+        run: '[ "$HAS_PREV" = false ] && [ "$NEW_HC" = 0 ] || { echo "::error::expected no comparison, got has-previous=$HAS_PREV new-high-critical=$NEW_HC"; exit 1; }'
+
+      - name: The API fails
+        run: touch "$RUNNER_TEMP/ghstub/fail"
+
+      - name: A failed listing fails the step
+        id: apifail
+        continue-on-error: true
+        uses: ./actions/findings
+        with:
+          scan-dir: ${{ steps.fixture.outputs.cur }}
+          channel: ci
+          baseline: artifact
+          baseline-branch: main
+
+      - name: save-baseline without baseline artifact is refused
+        id: badcombo
+        continue-on-error: true
+        uses: ./actions/findings
+        with:
+          scan-dir: ${{ steps.fixture.outputs.cur }}
+          channel: ci
+          save-baseline: "true"
+
+      - name: Check both failed
+        env:
+          APIFAIL: ${{ steps.apifail.outcome }}
+          BADCOMBO: ${{ steps.badcombo.outcome }}
+        run: |
+          [ "$APIFAIL" = failure ] || { echo "::error::a failed artifact listing should fail the step"; exit 1; }
+          [ "$BADCOMBO" = failure ] || { echo "::error::save-baseline with baseline: release should be refused"; exit 1; }
+
+      # The upload is real; previous-findings is given, so gh is not asked.
+      - name: Save a baseline
+        id: save
+        uses: ./actions/findings
+        with:
+          scan-dir: ${{ steps.fixture.outputs.cur }}
+          channel: selftest
+          previous-findings: ${{ runner.temp }}/ghstub/art-3/findings.json
+          baseline: artifact
+          save-baseline: "true"
+          baseline-retention-days: "1"
