@@ -49,10 +49,14 @@ IMAGE_REF = "actions/scan/image.ref"
 RELEASE_MAY_CHANGE = re.compile(r"^(actions/scan/image\.ref|.*\.md)$")
 
 
-def git(*args):
+def git(*args, text=True):
     return subprocess.run(
-        ["git", *args], check=True, capture_output=True, text=True
+        ["git", *args], check=True, capture_output=True, text=text
     ).stdout
+
+
+def is_action_file(path):
+    return bool(re.match(r"^(actions/.*/action|\.github/workflows/[^/]+)\.ya?ml$", path))
 
 
 def files():
@@ -80,20 +84,37 @@ def yaml_uses(node):
             yield from yaml_uses(item)
 
 
-def unseen(text):
-    """Internal references in the YAML that the line match does not find."""
-    found = sorted(f"{a}@{r}".lower() for _, a, r in references(text))
-    parsed = sorted(
-        u[len(OWNER_REPO):].lower()
+def mismatched(text):
+    """Where the line match and the YAML disagree about internal references.
+
+    Both ways: a `uses:` the YAML holds that no line matches cannot be
+    checked or rewritten, and a line that matches without being a `uses:`
+    (text in a run: or description: block) would be rewritten by --set and
+    exempted by the release comparison.
+    """
+    found = [f"{a}@{r}" for _, a, r in references(text)]
+    parsed = [
+        u[len(OWNER_REPO):]
         for u in yaml_uses(yaml.safe_load(text))
         if u.lower().startswith(OWNER_REPO)
-    )
-    return [u for u in parsed if u not in found] if parsed != found else []
+    ]
+    out = []
+    for ref in parsed:
+        if ref in found:
+            found.remove(ref)
+        else:
+            out.append(f"uses {ref} is written in a form this check cannot rewrite; "
+                       "write it unquoted, as Avarko/gh-security-toolkit/<path>@<sha>")
+    out += [f"'{ref}' looks like an internal uses: line but is not one; reword it"
+            for ref in found]
+    return out
 
 
 def normalized(text):
+    # Only the ref is replaced; the rest of the line, comment included, must
+    # be the same.
     return "\n".join(
-        USES.sub(lambda m: m.group(1) + m.group(3).lower() + "@REF", line)
+        USES.sub(lambda m: m.group(1) + m.group(3).lower() + "@REF" + m.group(6), line)
         for line in text.splitlines()
     )
 
@@ -153,9 +174,8 @@ def check(release):
     for path in files():
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
-        for ref in unseen(text):
-            findings.append(f"{path}: uses {ref} is written in a form this check cannot rewrite; "
-                            "write it unquoted, as Avarko/gh-security-toolkit/<path>@<sha>")
+        for problem in mismatched(text):
+            findings.append(f"{path}: {problem}")
         for number, action, ref in references(text):
             if not SHA.match(ref):
                 findings.append(f"{path}:{number}: {action}@{ref} is not a full commit SHA")
@@ -180,7 +200,9 @@ def check(release):
         return report([f"{base} is not a commit in HEAD's history (a full clone is needed)"])
 
     if release:
-        changed = git("diff", "--name-only", base, "HEAD").splitlines()
+        # --no-renames: a rename would list only the new name, and a script
+        # renamed to README.md would then be exempt and its removal unseen.
+        changed = git("diff", "--no-renames", "--name-only", base, "HEAD").splitlines()
         for action in sorted(set(actions)):
             path, text = called_file(base, action)
             if path is None:
@@ -191,8 +213,8 @@ def check(release):
                     f"{path}:{number} at {base} calls {inner}@{ref}: "
                     "what is called by reference must call no sibling of its own"
                 )
-            for ref in unseen(text):
-                findings.append(f"{path} at {base} calls {ref}")
+            for problem in mismatched(text):
+                findings.append(f"{path} at {base}: {problem}")
             where = path if path.endswith((".yml", ".yaml")) and path.startswith(".github/") else action
             if IMAGE_REF in changed and reads_image_ref(base, where):
                 findings.append(
@@ -204,12 +226,18 @@ def check(release):
             if RELEASE_MAY_CHANGE.match(path):
                 continue
             try:
-                before = git("show", f"{base}:{path}")
-                after = git("show", f"HEAD:{path}")
+                before = git("show", f"{base}:{path}", text=False)
+                after = git("show", f"HEAD:{path}", text=False)
             except subprocess.CalledProcessError:
                 findings.append(f"{path} was added or removed since {base}")
                 continue
-            if normalized(before) != normalized(after):
+            # Only the action and workflow files hold references the release
+            # pull request rewrites; anything else must not change at all.
+            if is_action_file(path):
+                same = normalized(before.decode()) == normalized(after.decode())
+            else:
+                same = before == after
+            if not same:
                 findings.append(f"{path} differs from {base} beyond its internal references")
             elif mode(base, path) != mode("HEAD", path):
                 findings.append(f"{path} changed mode since {base}")
