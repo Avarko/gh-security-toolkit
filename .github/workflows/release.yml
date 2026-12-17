@@ -227,6 +227,8 @@ jobs:
               echo "git tag -f -a $MAJOR -m \"$MAJOR -> $TAG\" $TAG^{commit}"
               echo "git push -f origin refs/tags/$MAJOR"
               echo '```'
+              echo
+              echo "Then point the documentation's examples at it, in a pull request: \`python3 scripts/update-doc-pins.py ${TAG#v}\`"
             } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "$MAJOR stays where it is: a newer release exists."

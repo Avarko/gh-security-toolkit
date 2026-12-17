@@ -464,7 +464,7 @@ others.
 
 ### Making a release
 
-A release is three steps, each of which someone decides:
+A release is four steps, each of which someone decides:
 
 1. **A release pull request**, from main as it is, sets
    `actions/scan/image.ref` to the digest of a scanner image built from main
@@ -481,13 +481,19 @@ A release is three steps, each of which someone decides:
    protection, so it is set up before the first run). It checks that the
    internal references name a base with this release's actions
    (`check-internal-action-refs.py --release`; it finds an action reading
-   `image.ref` only by that name in the action's own directory), that the image's provenance and
-   SBOM were signed by this repository's build workflow from main, and that the
-   image was built from main's history. It tags the image `v2.x.y` in GHCR
+   `image.ref` only by that name in the action's own directory), that the
+   image's provenance and SBOM were signed by this repository's build workflow
+   from main, and that the image was built from main's history. It tags the image `v2.x.y` in GHCR
    (which the GHCR cleanup keeps), creates the `v2.x.y` git tag and a GitHub
    release naming the commit to pin, the image and the tool versions.
 3. **Moving `v2`**, by a repository admin, with the commands the workflow
    prints in its summary.
+4. **A documentation pull request** pointing the examples at the release:
+   `python3 scripts/update-doc-pins.py 2.x.y`. It rewrites every example
+   pinned by commit, and every "`<release commit>`" placeholder an example of
+   something not yet released was written with, to the new release's commit,
+   which only exists once it is tagged. Examples otherwise go on naming an
+   older release, and new callers copy it.
 
 A bad release is followed by the next patch release, or `v2` is moved back to
 the previous one. Within v2, inputs, outputs, report file names and the
