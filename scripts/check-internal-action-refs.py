@@ -24,7 +24,6 @@ of their own, so the base's copy is the whole of what runs.
 
 See SECURITY.md, F-6 and section 6.
 """
-import glob
 import re
 import subprocess
 import sys
@@ -40,6 +39,14 @@ USES = re.compile(
     re.IGNORECASE,
 )
 SHA = re.compile(r"^[0-9a-f]{40}$")
+# The release comparison, on bytes: in a canonical reference line, as --set
+# writes it, only the 40 hex digits may differ. Nothing else is normalized --
+# not case, not line endings, not what follows the SHA -- so whatever bash or
+# YAML would read differently is a difference.
+CANONICAL_SHA = re.compile(
+    rb"^([ \t]*(?:-[ \t]*)?uses:[ \t]*Avarko/gh-security-toolkit/[^\s@]+@)[0-9a-f]{40}(?=[ \t]|$)",
+    re.MULTILINE,
+)
 COMMENT = "  # release base, see SECURITY.md section 6"
 IMAGE_REF = "actions/scan/image.ref"
 
@@ -59,14 +66,28 @@ def is_action_file(path):
     return bool(re.match(r"^(actions/.*/action|\.github/workflows/[^/]+)\.ya?ml$", path))
 
 
+class Unreadable(Exception):
+    pass
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8", newline="") as handle:
+            return handle.read()
+    except UnicodeDecodeError:
+        raise Unreadable(f"{path} is not UTF-8")
+
+
 def files():
-    patterns = ["actions/**/action.yml", "actions/**/action.yaml",
-                ".github/workflows/*.yml", ".github/workflows/*.yaml"]
-    return sorted({f for p in patterns for f in glob.glob(p, recursive=True)})
+    # Tracked files, hidden ones included, by the same rule the release
+    # comparison uses to decide which files may carry references.
+    return sorted(f for f in git("ls-files", "-z").split("\0") if f and is_action_file(f))
 
 
 def references(text):
-    for number, line in enumerate(text.splitlines(), 1):
+    # split("\n"), not splitlines(): YAML and bash take U+2028 and the other
+    # characters splitlines() breaks on as part of the line.
+    for number, line in enumerate(text.split("\n"), 1):
         match = USES.match(line)
         if match:
             yield number, match.group(4), match.group(5)
@@ -93,9 +114,13 @@ def mismatched(text):
     exempted by the release comparison.
     """
     found = [f"{a}@{r}" for _, a, r in references(text)]
+    try:
+        tree = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        return [f"does not parse as YAML: {str(error).splitlines()[0]}"]
     parsed = [
         u[len(OWNER_REPO):]
-        for u in yaml_uses(yaml.safe_load(text))
+        for u in yaml_uses(tree)
         if u.lower().startswith(OWNER_REPO)
     ]
     out = []
@@ -110,13 +135,8 @@ def mismatched(text):
     return out
 
 
-def normalized(text):
-    # Only the ref is replaced; the rest of the line, comment included, must
-    # be the same.
-    return "\n".join(
-        USES.sub(lambda m: m.group(1) + m.group(3).lower() + "@REF" + m.group(6), line)
-        for line in text.splitlines()
-    )
+def normalized(data):
+    return CANONICAL_SHA.sub(rb"\1REF", data)
 
 
 def called_file(base, action):
@@ -125,9 +145,13 @@ def called_file(base, action):
         f"{action}/action.yml", f"{action}/action.yaml"]
     for path in candidates:
         try:
-            return path, git("show", f"{base}:{path}")
+            data = git("show", f"{base}:{path}", text=False)
         except subprocess.CalledProcessError:
             continue
+        try:
+            return path, data.decode("utf-8")
+        except UnicodeDecodeError:
+            return path, None
     return None, None
 
 
@@ -148,11 +172,13 @@ def mode(commit, path):
 def set_refs(sha):
     if not SHA.match(sha):
         sys.exit(f"--set needs a full 40-character commit SHA, not '{sha}'")
-    git("cat-file", "-e", f"{sha}^{{commit}}")
+    try:
+        git("cat-file", "-e", f"{sha}^{{commit}}")
+    except subprocess.CalledProcessError:
+        sys.exit(f"{sha} is not a commit in this clone")
     changed = 0
     for path in files():
-        with open(path, encoding="utf-8") as handle:
-            lines = handle.read().split("\n")
+        lines = read(path).split("\n")
         out = [
             USES.sub(
                 lambda m: f"{m.group(1)}Avarko/gh-security-toolkit/{m.group(4)}@{sha}{COMMENT}",
@@ -161,7 +187,7 @@ def set_refs(sha):
             for line in lines
         ]
         if out != lines:
-            with open(path, "w", encoding="utf-8") as handle:
+            with open(path, "w", encoding="utf-8", newline="") as handle:
                 handle.write("\n".join(out))
             changed += 1
     print(f"Internal references in {changed} file(s) now name {sha}.")
@@ -172,8 +198,11 @@ def check(release):
     findings = []
     shas = {}
     for path in files():
-        with open(path, encoding="utf-8") as handle:
-            text = handle.read()
+        try:
+            text = read(path)
+        except Unreadable as error:
+            findings.append(str(error))
+            continue
         for problem in mismatched(text):
             findings.append(f"{path}: {problem}")
         for number, action, ref in references(text):
@@ -202,11 +231,14 @@ def check(release):
     if release:
         # --no-renames: a rename would list only the new name, and a script
         # renamed to README.md would then be exempt and its removal unseen.
-        changed = git("diff", "--no-renames", "--name-only", base, "HEAD").splitlines()
+        changed = [p for p in git("diff", "--no-renames", "--name-only", "-z", base, "HEAD").split("\0") if p]
         for action in sorted(set(actions)):
             path, text = called_file(base, action)
             if path is None:
                 findings.append(f"{action} has no action.yml or workflow file at {base}")
+                continue
+            if text is None:
+                findings.append(f"{path} at {base} is not UTF-8")
                 continue
             for number, inner, ref in references(text):
                 findings.append(
@@ -234,10 +266,8 @@ def check(release):
             # Only the action and workflow files hold references the release
             # pull request rewrites; anything else must not change at all.
             if is_action_file(path):
-                same = normalized(before.decode()) == normalized(after.decode())
-            else:
-                same = before == after
-            if not same:
+                before, after = normalized(before), normalized(after)
+            if before != after:
                 findings.append(f"{path} differs from {base} beyond its internal references")
             elif mode(base, path) != mode("HEAD", path):
                 findings.append(f"{path} changed mode since {base}")
