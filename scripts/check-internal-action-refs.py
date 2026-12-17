@@ -29,13 +29,23 @@ import re
 import subprocess
 import sys
 
-USES = re.compile(r"^(\s*(?:-\s*)?uses:\s*Avarko/gh-security-toolkit/(\S+?))@(\S+)(.*)$")
+import yaml
+
+OWNER_REPO = "avarko/gh-security-toolkit/"
+# Owner and repository match case-insensitively, as GitHub resolves them, and
+# the value may be quoted. Every `uses:` the YAML holds is compared with what
+# this finds, so a spelling it misses is a finding rather than a pass.
+USES = re.compile(
+    r"""^(\s*(?:-\s*)?uses:\s*)(["']?)(avarko/gh-security-toolkit/(\S+?))@([^\s"']+)\2(.*)$""",
+    re.IGNORECASE,
+)
 SHA = re.compile(r"^[0-9a-f]{40}$")
 COMMENT = "  # release base, see SECURITY.md section 6"
+IMAGE_REF = "actions/scan/image.ref"
 
 # Paths whose difference between the base and the release cannot change what
-# a nested action runs: the image pin the release pull request sets (read
-# only by actions/scan, which no action calls) and documentation.
+# a nested action runs: documentation, and the image pin the release pull
+# request sets, as long as no action called by reference reads it (checked).
 RELEASE_MAY_CHANGE = re.compile(r"^(actions/scan/image\.ref|.*\.md)$")
 
 
@@ -46,23 +56,72 @@ def git(*args):
 
 
 def files():
-    return sorted(
-        set(glob.glob("actions/**/action.yml", recursive=True))
-        | set(glob.glob(".github/workflows/*.yml"))
-    )
+    patterns = ["actions/**/action.yml", "actions/**/action.yaml",
+                ".github/workflows/*.yml", ".github/workflows/*.yaml"]
+    return sorted({f for p in patterns for f in glob.glob(p, recursive=True)})
 
 
 def references(text):
     for number, line in enumerate(text.splitlines(), 1):
         match = USES.match(line)
         if match:
-            yield number, match.group(2), match.group(3)
+            yield number, match.group(4), match.group(5)
+
+
+def yaml_uses(node):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "uses" and isinstance(value, str):
+                yield value
+            else:
+                yield from yaml_uses(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from yaml_uses(item)
+
+
+def unseen(text):
+    """Internal references in the YAML that the line match does not find."""
+    found = sorted(f"{a}@{r}".lower() for _, a, r in references(text))
+    parsed = sorted(
+        u[len(OWNER_REPO):].lower()
+        for u in yaml_uses(yaml.safe_load(text))
+        if u.lower().startswith(OWNER_REPO)
+    )
+    return [u for u in parsed if u not in found] if parsed != found else []
 
 
 def normalized(text):
     return "\n".join(
-        USES.sub(lambda m: m.group(1) + "@REF", line) for line in text.splitlines()
+        USES.sub(lambda m: m.group(1) + m.group(3).lower() + "@REF", line)
+        for line in text.splitlines()
     )
+
+
+def called_file(base, action):
+    """The file a reference runs at base: a reusable workflow or action.y(a)ml."""
+    candidates = [action] if action.endswith((".yml", ".yaml")) else [
+        f"{action}/action.yml", f"{action}/action.yaml"]
+    for path in candidates:
+        try:
+            return path, git("show", f"{base}:{path}")
+        except subprocess.CalledProcessError:
+            continue
+    return None, None
+
+
+def reads_image_ref(commit, path):
+    grep = subprocess.run(
+        ["git", "grep", "-q", "-F", "image.ref", commit, "--", path], capture_output=True
+    )
+    if grep.returncode > 1:
+        sys.exit(f"git grep failed in {path} at {commit}")
+    return grep.returncode == 0
+
+
+def mode(commit, path):
+    out = git("ls-tree", commit, "--", path).split()
+    return out[0] if out else None
 
 
 def set_refs(sha):
@@ -74,14 +133,18 @@ def set_refs(sha):
         with open(path, encoding="utf-8") as handle:
             lines = handle.read().split("\n")
         out = [
-            USES.sub(lambda m: f"{m.group(1)}@{sha}{COMMENT}", line) for line in lines
+            USES.sub(
+                lambda m: f"{m.group(1)}Avarko/gh-security-toolkit/{m.group(4)}@{sha}{COMMENT}",
+                line,
+            )
+            for line in lines
         ]
         if out != lines:
             with open(path, "w", encoding="utf-8") as handle:
                 handle.write("\n".join(out))
             changed += 1
     print(f"Internal references in {changed} file(s) now name {sha}.")
-    return 0
+    return check(release=False)
 
 
 def check(release):
@@ -89,10 +152,14 @@ def check(release):
     shas = {}
     for path in files():
         with open(path, encoding="utf-8") as handle:
-            for number, action, ref in references(handle.read()):
-                if not SHA.match(ref):
-                    findings.append(f"{path}:{number}: {action}@{ref} is not a full commit SHA")
-                shas.setdefault(ref, []).append(action)
+            text = handle.read()
+        for ref in unseen(text):
+            findings.append(f"{path}: uses {ref} is written in a form this check cannot rewrite; "
+                            "write it unquoted, as Avarko/gh-security-toolkit/<path>@<sha>")
+        for number, action, ref in references(text):
+            if not SHA.match(ref):
+                findings.append(f"{path}:{number}: {action}@{ref} is not a full commit SHA")
+            shas.setdefault(ref, []).append(action)
 
     if len(shas) > 1:
         findings.append(
@@ -113,18 +180,27 @@ def check(release):
         return report([f"{base} is not a commit in HEAD's history (a full clone is needed)"])
 
     if release:
+        changed = git("diff", "--name-only", base, "HEAD").splitlines()
         for action in sorted(set(actions)):
-            try:
-                text = git("show", f"{base}:{action}/action.yml")
-            except subprocess.CalledProcessError:
-                findings.append(f"{action}/action.yml does not exist at {base}")
+            path, text = called_file(base, action)
+            if path is None:
+                findings.append(f"{action} has no action.yml or workflow file at {base}")
                 continue
             for number, inner, ref in references(text):
                 findings.append(
-                    f"{action}/action.yml:{number} at {base} calls {inner}@{ref}: "
-                    "an action called by reference must call no sibling of its own"
+                    f"{path}:{number} at {base} calls {inner}@{ref}: "
+                    "what is called by reference must call no sibling of its own"
                 )
-        for path in git("diff", "--name-only", base, "HEAD").splitlines():
+            for ref in unseen(text):
+                findings.append(f"{path} at {base} calls {ref}")
+            where = path if path.endswith((".yml", ".yaml")) and path.startswith(".github/") else action
+            if IMAGE_REF in changed and reads_image_ref(base, where):
+                findings.append(
+                    f"{where} reads {IMAGE_REF} at {base}, which the release changes: "
+                    "it would run the base's scanner image. Land the new image.ref on main "
+                    "first and prepare the release from there"
+                )
+        for path in changed:
             if RELEASE_MAY_CHANGE.match(path):
                 continue
             try:
@@ -135,6 +211,8 @@ def check(release):
                 continue
             if normalized(before) != normalized(after):
                 findings.append(f"{path} differs from {base} beyond its internal references")
+            elif mode(base, path) != mode("HEAD", path):
+                findings.append(f"{path} changed mode since {base}")
         if findings:
             return report(
                 findings,
