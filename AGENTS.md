@@ -38,6 +38,7 @@ was newest on build day without anyone looking.
 | BuildKit (build only) | `int-manual-build-scanner-cli.yml`, "Set up Buildx" | image digest |
 | Sigstore TUF bootstrap (build only) | `int-manual-build-scanner-cli.yml`, cosign step | tuf-client version (go.sum DB), root.json by commit + sha256 |
 | Scanner image used by `actions/scan` | `actions/scan/image.ref` | image digest, changed only by a release pull request; `release.yml` checks its build provenance and tags it (see SECURITY.md, Releasing) |
+| Internal action references (`security-scan` and others calling siblings) | every `uses: Avarko/gh-security-toolkit/...` in `actions/` and `.github/workflows/` | one full commit SHA, the release's base, set by the release pull request with `scripts/check-internal-action-refs.py --set`; `release.yml` refuses a base whose actions differ from the release (see SECURITY.md, F-6 and Releasing) |
 | trivy-db-helper | newest `helper-vX.Y.Z` in ghcr.io/avarko/trivy-incremental-dbs | cosign keyless signature from its release-helper.yml (that tag or main) carrying `release=<that tag>`, which helpers before helper-v1.3.2 lack; the binary's version stamp must name the tag; checksums in the artifact |
 | OS layer (Wolfi packages) | `cli/apko.yaml` + `cli/apko.lock.json` | every package by version and checksum, verified against the committed Wolfi key (`cli/wolfi-signing.rsa.pub`); the build refuses a lock that does not match the config. `make image/lock` re-resolves to the newest packages |
 | apko (build only) | `int-manual-build-scanner-cli.yml` `ver_apko`; `.mise.toml` locally | version + sha256, Chainguard-signed checksums |
@@ -237,7 +238,7 @@ jobs:
         run: docker build -t myapp:${{ github.sha }} .
 
       - name: Security scan
-        uses: Avarko/gh-security-toolkit/actions/security-scan@v2
+        uses: Avarko/gh-security-toolkit/actions/security-scan@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
         with:
           channel: "manual"
           filesystem_path: .
@@ -385,7 +386,7 @@ Example:
   run: docker build -t myapp:latest .
 
 - name: Security scan
-  uses: Avarko/gh-security-toolkit/actions/security-scan@v2
+  uses: Avarko/gh-security-toolkit/actions/security-scan@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
     docker_image_ref: myapp:latest  # Trivy scans this directly
 ```
@@ -515,7 +516,7 @@ npm run build  # Output: dashboard/dist/
 ### Production Build (in workflow)
 
 ```yaml
-- uses: Avarko/gh-security-toolkit/actions/builder/dashboard@v2
+- uses: Avarko/gh-security-toolkit/actions/builder/dashboard@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   # Outputs artifact: security-dashboard-build
 ```
 

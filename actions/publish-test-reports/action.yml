@@ -110,8 +110,7 @@ runs:
     - name: Publish to GitHub Pages
       if: ${{ contains(inputs.publish_to, 'github-pages') }}
       id: pages
-      # This repository's own release tag, which a self-reference cannot pin by SHA.
-      uses: Avarko/gh-security-toolkit/actions/publisher/github-pages@v2  # nosemgrep: yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+      uses: Avarko/gh-security-toolkit/actions/publisher/github-pages@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # release base, see SECURITY.md section 6
       with:
         github_token: ${{ inputs.github_token }}
         outdir: ${{ steps.setup.outputs.output_dir }}

@@ -42,11 +42,11 @@ updates:
         patterns:
           - "*"
     ignore:
-      # Our own actions call their siblings at @v1 deliberately: a consumer
-      # pinning security-scan@v1 must not have a sibling resolve to something
-      # newer underneath them. Releasing moves that tag; Dependabot must not.
+      # Our own actions call their siblings at one commit, the base the
+      # release is prepared from; a release pull request moves them all
+      # together. Dependabot would move each to the newest tag on its own.
       # See SECURITY.md F-6 and scripts/check-internal-action-refs.py, which
-      # fails the build if this drifts.
+      # fails the build if they drift apart.
       - dependency-name: Avarko/gh-security-toolkit/*
 
       # jbangdev/setup-jbang was ignored here for one commit and then deleted
