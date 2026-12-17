@@ -478,7 +478,8 @@ A release is three steps, each of which someone decides:
    `main` only; GitHub creates an environment that does not exist yet with no
    protection, so it is set up before the first run). It checks that the
    internal references name a base with this release's actions
-   (`check-internal-action-refs.py --release`), that the image's provenance and
+   (`check-internal-action-refs.py --release`; it finds an action reading
+   `image.ref` only by that name in the action's own directory), that the image's provenance and
    SBOM were signed by this repository's build workflow from main, and that the
    image was built from main's history. It tags the image `v2.x.y` in GHCR
    (which the GHCR cleanup keeps), creates the `v2.x.y` git tag and a GitHub
