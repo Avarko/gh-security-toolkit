@@ -483,9 +483,10 @@ A release is four steps, each of which someone decides:
    (`check-internal-action-refs.py --release`; it finds an action reading
    `image.ref` only by that name in the action's own directory), that the
    image's provenance and SBOM were signed by this repository's build workflow
-   from main, and that the image was built from main's history. It tags the image `v2.x.y` in GHCR
-   (which the GHCR cleanup keeps), creates the `v2.x.y` git tag and a GitHub
-   release naming the commit to pin, the image and the tool versions.
+   from main, and that the image was built from main's history. It tags the
+   image `v2.x.y` in GHCR (which the GHCR cleanup keeps), creates the `v2.x.y`
+   git tag and a GitHub release naming the commit to pin, the image and the
+   tool versions.
 3. **Moving `v2`**, by a repository admin, with the commands the workflow
    prints in its summary.
 4. **A documentation pull request** pointing the examples at the release:
