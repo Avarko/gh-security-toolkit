@@ -30,12 +30,13 @@ import sys
 
 import yaml
 
-OWNER_REPO = "avarko/gh-security-toolkit/"
+OWNER_REPO = "avarko/gh-security-toolkit"
+INTERNAL = re.compile(r"^avarko/gh-security-toolkit(?=[/@])", re.IGNORECASE)
 # Owner and repository match case-insensitively, as GitHub resolves them, and
 # the value may be quoted. Every `uses:` the YAML holds is compared with what
 # this finds, so a spelling it misses is a finding rather than a pass.
 USES = re.compile(
-    r"""^(\s*(?:-\s*)?uses:\s*)(["']?)(avarko/gh-security-toolkit/(\S+?))@([^\s"']+)\2(.*)$""",
+    r"""^(\s*(?:-\s*)?uses:\s*)(["']?)(avarko/gh-security-toolkit(?:/(\S+?))?)@([^\s"']+)\2(.*)$""",
     re.IGNORECASE,
 )
 SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -44,7 +45,7 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 # not case, not line endings, not what follows the SHA -- so whatever bash or
 # YAML would read differently is a difference.
 CANONICAL_SHA = re.compile(
-    rb"^([ \t]*(?:-[ \t]*)?uses:[ \t]*Avarko/gh-security-toolkit/[A-Za-z0-9._/-]+@)[0-9a-f]{40}(?=[ \t\r]|$)",
+    rb"^([ \t]*(?:-[ \t]*)?uses:[ \t]*Avarko/gh-security-toolkit(?:/[A-Za-z0-9._/-]+)?@)[0-9a-f]{40}(?=[ \t\r]|$)",
     re.MULTILINE,
 )
 COMMENT = "  # release base, see SECURITY.md section 6"
@@ -53,7 +54,7 @@ IMAGE_REF = "actions/scan/image.ref"
 # Paths whose difference between the base and the release cannot change what
 # a nested action runs: documentation, and the image pin the release pull
 # request sets, as long as no action called by reference reads it (checked).
-RELEASE_MAY_CHANGE = re.compile(r"^(actions/scan/image\.ref|.*\.md)$")
+RELEASE_MAY_CHANGE = re.compile(r"actions/scan/image\.ref|.*\.md", re.DOTALL)
 
 
 def git(*args, text=True):
@@ -63,7 +64,13 @@ def git(*args, text=True):
 
 
 def is_action_file(path):
-    return bool(re.match(r"^(actions/.*/action|\.github/workflows/[^/]+)\.ya?ml$", path))
+    # Any action.yml at any depth, the root's included, and the workflows:
+    # everything a caller can name in `uses:`.
+    return bool(re.fullmatch(r"(?:.*/)?action\.ya?ml|\.github/workflows/[^/]+\.ya?ml", path, re.DOTALL))
+
+
+def label(action):
+    return action or "(the root action)"
 
 
 class Unreadable(Exception):
@@ -76,6 +83,8 @@ def read(path):
             return handle.read()
     except UnicodeDecodeError:
         raise Unreadable(f"{path} is not UTF-8")
+    except FileNotFoundError:
+        raise Unreadable(f"{path} is tracked but missing from the working tree")
 
 
 def files():
@@ -90,7 +99,7 @@ def references(text):
     for number, line in enumerate(text.split("\n"), 1):
         match = USES.match(line)
         if match:
-            yield number, match.group(4), match.group(5)
+            yield number, match.group(4) or "", match.group(5)
 
 
 def yaml_uses(node, seen=None):
@@ -118,7 +127,7 @@ def mismatched(text):
     (text in a run: or description: block) would be rewritten by --set and
     exempted by the release comparison.
     """
-    found = [f"{a}@{r}" for _, a, r in references(text)]
+    found = [(f"/{a}" if a else "") + f"@{r}" for _, a, r in references(text)]
     try:
         tree = yaml.safe_load(text)
         uses = list(yaml_uses(tree))
@@ -126,18 +135,14 @@ def mismatched(text):
         return [f"does not parse as YAML: {str(error).splitlines()[0]}"]
     except RecursionError:
         return ["is nested too deeply to check"]
-    parsed = [
-        u[len(OWNER_REPO):]
-        for u in uses
-        if u.lower().startswith(OWNER_REPO)
-    ]
+    parsed = [u[len(OWNER_REPO):] for u in uses if INTERNAL.match(u)]
     out = []
     for ref in parsed:
         if ref in found:
             found.remove(ref)
         else:
             out.append(f"uses {ref} is written in a form this check cannot rewrite; "
-                       "write it unquoted, as Avarko/gh-security-toolkit/<path>@<sha>")
+                       "write it unquoted, as Avarko/gh-security-toolkit[/<path>]@<sha>")
     out += [f"'{ref}' looks like an internal uses: line but is not one; reword it"
             for ref in found]
     return out
@@ -149,8 +154,9 @@ def normalized(data):
 
 def called_file(base, action):
     """The file a reference runs at base: a reusable workflow or action.y(a)ml."""
+    prefix = f"{action}/" if action else ""
     candidates = [action] if action.endswith((".yml", ".yaml")) else [
-        f"{action}/action.yml", f"{action}/action.yaml"]
+        f"{prefix}action.yml", f"{prefix}action.yaml"]
     for path in candidates:
         try:
             data = git("show", f"{base}:{path}", text=False)
@@ -189,10 +195,14 @@ def set_refs(sha):
         sys.exit(f"{sha} is not a commit in this clone")
     changed = 0
     for path in files():
-        lines = read(path).split("\n")
+        try:
+            lines = read(path).split("\n")
+        except Unreadable as error:
+            sys.exit(str(error))
         out = [
             USES.sub(
-                lambda m: f"{m.group(1)}Avarko/gh-security-toolkit/{m.group(4)}@{sha}{COMMENT}"
+                lambda m: f"{m.group(1)}Avarko/gh-security-toolkit"
+                + (f"/{m.group(4)}" if m.group(4) else "") + f"@{sha}{COMMENT}"
                 + ("\r" if m.group(6).endswith("\r") else ""),
                 line,
             )
@@ -219,7 +229,7 @@ def check(release):
             findings.append(f"{path}: {problem}")
         for number, action, ref in references(text):
             if not SHA.match(ref):
-                findings.append(f"{path}:{number}: {action}@{ref} is not a full commit SHA")
+                findings.append(f"{path}:{number}: {label(action)}@{ref} is not a full commit SHA")
             shas.setdefault(ref, []).append(action)
 
     if len(shas) > 1:
@@ -248,29 +258,35 @@ def check(release):
         # Callers run `git archive` output, not stored files. export-subst,
         # filter and ident make the two differ, and the same tree differ
         # between commits.
-        for attributes in git("ls-files", "-z", "--", ":(glob)**/.gitattributes", ".gitattributes").split("\0"):
-            if attributes and re.search(r"export-subst|filter|ident", read(attributes)):
+        for attributes in git("ls-tree", "-r", "-z", "--name-only", "HEAD").split("\0"):
+            if attributes.split("/")[-1] != ".gitattributes":
+                continue
+            if re.search(rb"export-subst|filter|ident", git("show", f"HEAD:{attributes}", text=False)):
                 findings.append(f"{attributes} sets export-subst, filter or ident, "
                                 "which make what callers run differ from what is compared")
         # --no-renames: a rename would list only the new name, and a script
         # renamed to README.md would then be exempt and its removal unseen.
         changed = [p for p in git("diff", "--no-renames", "--name-only", "-z", base, "HEAD").split("\0") if p]
+        called = set()
         for action in sorted(set(actions)):
             path, text = called_file(base, action)
             if path is None:
-                findings.append(f"{action} has no action.yml or workflow file at {base}")
+                findings.append(f"{label(action)} has no action.yml or workflow file at {base}")
                 continue
+            called.add(path)
             if text is None:
                 findings.append(f"{path} at {base} is not UTF-8")
                 continue
             for number, inner, ref in references(text):
                 findings.append(
-                    f"{path}:{number} at {base} calls {inner}@{ref}: "
+                    f"{path}:{number} at {base} calls {label(inner)}@{ref}: "
                     "what is called by reference must call no sibling of its own"
                 )
             for problem in mismatched(text):
                 findings.append(f"{path} at {base}: {problem}")
-            where = path if path.endswith((".yml", ".yaml")) and path.startswith(".github/") else action
+            # The workflow file, or the action's directory; for the root
+            # action, the whole tree.
+            where = path if path.startswith(".github/workflows/") else (action or ".")
             if IMAGE_REF in changed and reads_image_ref(base, where):
                 findings.append(
                     f"{where} reads {IMAGE_REF} at {base}, which the release changes: "
@@ -278,7 +294,7 @@ def check(release):
                     "first and prepare the release from there"
                 )
         for path in changed:
-            if RELEASE_MAY_CHANGE.match(path):
+            if RELEASE_MAY_CHANGE.fullmatch(path):
                 continue
             try:
                 before = git("show", f"{base}:{path}", text=False)
@@ -290,9 +306,7 @@ def check(release):
             # pull request rewrites; anything else must not change at all.
             # Normalized only in the files that make the calls; what is called
             # holds no references and must match byte for byte.
-            if is_action_file(path) and not any(
-                path in (a, f"{a}/action.yml", f"{a}/action.yaml") for a in actions
-            ):
+            if is_action_file(path) and path not in called:
                 before, after = normalized(before), normalized(after)
             if before != after:
                 findings.append(f"{path} differs from {base} beyond its internal references")
