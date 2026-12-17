@@ -599,10 +599,11 @@ the examples in this repository pin v2.2.1, so take the newest.
 A tag is a pointer that whoever controls this repository's account or tokens
 can move, and a moved tag reaches every caller on its next run. A commit
 cannot be moved, so a new release reaches you only through a pull request
-you merge. `actions/scan` calls no other action, and from v2.2.2 on the
-toolkit's other actions call one another by commit as well, so pinning
-`security-scan` by commit then holds everything it runs too; in earlier
-releases its nested calls follow `v2`. See
+you merge. `actions/scan` calls no other action. From the first release
+after v2.2.1 the toolkit's other actions call one another by commit as well,
+so pinning `security-scan` by commit then holds everything it runs too; up
+to v2.2.1 its nested calls follow `v2`, and an organization that requires SHA
+pins refuses them. See
 [SECURITY.md](SECURITY.md#6-releasing).
 
 Within v2 the inputs, outputs, file names and the manifest's existing fields

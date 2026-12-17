@@ -317,12 +317,12 @@ whose nested `uses:` names a tag. `@v1` also showed what a hand-moved tag
 becomes: by November 2026 it was 114 commits behind main, and every consumer
 -- `@main` ones too, through these references -- ran Trivy 0.69.3 from it.
 
-From v2.2.2, internal references name one commit by its full SHA: the commit on
-main a release is prepared from (§6), which carries the same actions as the
-release. The actions they name call no sibling of their own -- the Pages
-publisher builds the dashboard itself, and the Releases publisher runs the
-cleanup action's script rather than the action -- so a caller who pins a
-release by commit has pinned everything that runs.
+From the first release after v2.2.1, internal references name one commit by its
+full SHA: the commit on main a release is prepared from (§6), which carries the
+same actions as the release. The actions they name call no sibling of their own
+-- the Pages publisher builds the dashboard itself, and the Releases publisher
+runs the cleanup action's script rather than the action -- so a caller who pins
+a release by commit has pinned everything that runs.
 `scripts/check-internal-action-refs.py` keeps the references on one commit in
 main's history, and with `--release`, run by the release workflow, refuses a
 release whose base differs from it in anything that runs. `actions/scan` calls
@@ -455,7 +455,10 @@ admin to run.
 Pinning by commit holds everything that runs because the actions call one
 another by commit too (F-6): `security-scan` names its scanners and
 publishers by the full SHA of the release's base, and those call no sibling
-of their own.
+of their own. That holds from the first release after v2.2.1; up to v2.2.1
+the nested calls name `v2`, so only `actions/scan`, which calls nothing, is
+held by its pin, and an organization that requires SHA pins refuses the
+others.
 
 ### Making a release
 
@@ -471,7 +474,9 @@ A release is three steps, each of which someone decides:
    the action against a project with known findings on both architectures, so
    a scan that silently reads nothing fails there.
 2. **`[Internal] Release actions`** (`release.yml`), dispatched from main with
-   the version and approved in the `release` environment. It checks that the
+   the version and approved in the `release` environment (required
+   reviewers, `main` only; GitHub creates an environment that does not exist
+   yet with no protection, so it is set up before the first run). It checks that the
    internal references name a base with this release's actions
    (`check-internal-action-refs.py --release`), that the image's provenance
    and SBOM were signed by this repository's build workflow from main, and

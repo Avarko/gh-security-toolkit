@@ -128,6 +128,9 @@ runs:
     # action's own directory.
     - name: Setup Node.js
       uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+      # As actions/builder/dashboard: a runner whose Node will do is not
+      # failed for this.
+      continue-on-error: true
       with:
         node-version: '24'
 

@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, e.g. 2.0.0 (major 2 moves the v2 tag)"
+        description: "Version to release, e.g. 2.0.0 (v2 is then moved by hand)"
         required: true
 
 concurrency:
