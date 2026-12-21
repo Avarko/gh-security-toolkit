@@ -10,7 +10,7 @@
 # vulnerable lodash in the repository would be a Dependabot alert on the
 # toolkit itself, forever.
 #
-# The workflows are called as ./.github/workflows/<x>.yml: from the same
+# The workflows are called as $/.github/workflows/<x>.yml: from the same
 # commit as this file, which is what a caller pinning that commit gets.
 # Publishing to GitHub Pages is not exercised (a pull request cannot deploy);
 # the site is built from the security scan's results by build-site.sh, the
