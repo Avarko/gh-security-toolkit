@@ -247,7 +247,8 @@ scanx_fetch() {
 # deleted, so a check that cost a process per tag could be made slow for
 # good. for-each-ref drops tags not on main (or not containing $2) in one
 # pass, one rev-list walks main, and only commits that carry a release are
-# looked into, newest first, until one has the marker.
+# looked into, newest first, until one has the marker: at most 20, so tags on
+# commits without it (only those before releases were followed) cost little.
 newest_release() {
 	tagged=$(git -C "$SCANX_HOME" for-each-ref --merged "$1" ${2:+--contains "$2"} \
 		--sort=-v:refname \
@@ -258,7 +259,7 @@ newest_release() {
 		printf '%s\n' "$tagged" | sed 's/^/T /'
 		git -C "$SCANX_HOME" rev-list --first-parent "$1" 2>/dev/null | sed 's/^/C /'
 	} | awk '$1 == "T" { if (!($2 in name)) name[$2] = $3; next }
-		($2 in name) { print name[$2], $2 }' \
+		($2 in name) { print name[$2], $2; if (++n == 20) exit }' \
 		| while read -r tag commit; do
 			git -C "$SCANX_HOME" show "$commit:bin/scanx" 2>/dev/null \
 				| grep -qx '# scanx-follows-releases: 1' || continue
@@ -302,11 +303,13 @@ follow_releases() {
 	for f in BISECT_LOG rebase-merge rebase-apply; do
 		if [ -e "$(git -C "$SCANX_HOME" rev-parse --path-format=absolute --git-path "$f" 2>/dev/null)" ]; then
 			echo "   scanx: a git bisect or rebase is in progress in $SCANX_HOME, not updated" >&2
+			update_failed=1
 			return 0
 		fi
 	done
 	if [ "$(git -C "$SCANX_HOME" rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
 		echo "   scanx: $SCANX_HOME is a shallow clone, whose history cannot show which tags are on main; not updated." >&2
+		update_failed=1
 		echo "   To fix: git -C '$SCANX_HOME' fetch --unshallow" >&2
 		return 0
 	fi
@@ -360,11 +363,13 @@ follow_releases() {
 	# Leaving main: local commits there would stop running without a word.
 	if [ -n "$branch" ] && ! git -C "$SCANX_HOME" merge-base --is-ancestor HEAD "$main_ref"; then
 		echo "   scanx: main has local commits not on $remote/main, not moved to $tag." >&2
+		update_failed=1
 		echo "   To follow releases and drop them: git -C '$SCANX_HOME' reset --hard '$remote/main'" >&2
 		return 0
 	fi
 	if [ -n "$(git -C "$SCANX_HOME" status --porcelain --untracked-files=no)" ]; then
 		echo "   scanx: has uncommitted changes, not updated" >&2
+		update_failed=1
 		return 0
 	fi
 	if ! git -C "$SCANX_HOME" checkout --quiet --detach "$target" >/dev/null 2>&1; then
@@ -407,11 +412,13 @@ follow_branch() {
 	fi
 	if ! git -C "$SCANX_HOME" merge-base --is-ancestor HEAD '@{u}'; then
 		echo "   scanx: has diverged from $upstream (local commits, or $upstream was rewritten), not updated." >&2
+		update_failed=1
 		echo "   To follow $upstream and drop local commits: git -C '$SCANX_HOME' reset --hard '$upstream'" >&2
 		return 0
 	fi
 	if [ -n "$(git -C "$SCANX_HOME" status --porcelain --untracked-files=no)" ]; then
 		echo "   scanx: has uncommitted changes, not updated" >&2
+		update_failed=1
 		return 0
 	fi
 	if ! git -C "$SCANX_HOME" merge --ff-only --quiet '@{u}' >/dev/null 2>&1; then
