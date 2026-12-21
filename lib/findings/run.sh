@@ -18,6 +18,7 @@
 set -euo pipefail
 
 dir="$INPUT_SCAN_DIR"
+INPUT_CHANNEL=${INPUT_CHANNEL:-}
 [ -d "$dir" ] || { echo "::error::scan directory '$dir' does not exist"; exit 1; }
 case "$INPUT_FAIL_ON" in
 	CRITICAL | HIGH | MEDIUM | LOW | none) ;;
