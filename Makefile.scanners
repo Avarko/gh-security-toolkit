@@ -26,7 +26,7 @@ __GHST_SELF := $(lastword $(MAKEFILE_LIST))
 
 # A make this file starts again for itself (sec/scan, sec/provenance, the
 # Semgrep target's image re-check) reads what the first one read: this file
-# under scanx and actions/scan, and otherwise the project's own makefile,
+# under scanx and the scan workflows, and otherwise the project's own makefile,
 # named explicitly because it need not be called Makefile (make -f
 # security.mk). Each also gets this run's __GHST_RUN_ID, which keeps what the
 # run has learned shared and tells the include rule below not to fetch again.
@@ -609,12 +609,13 @@ $(__GHST_SELF_TRIGGER):
 __GHST_MAX_STALE_DAYS ?= 14
 
 # A released copy of this file, run with the image its release names by
-# digest: actions/scan sets this to the release it was called at. Neither
-# half of the floor applies there. The Makefile is the release's, so there is
+# digest: the scan workflows set this to the toolkit commit they run
+# from. Neither half of the floor applies there. The Makefile is the release's, so there is
 # no newer one it should have been, and the image is the one tested with it,
 # so a newer one would be the wrong one. The self-check is skipped for the
-# same reason: an action is unpacked from a tarball, not a clone, and would
-# otherwise warn on every run that it cannot compare itself with anything.
+# same reason: a workflow checks the toolkit out shallow, at one commit, and
+# would otherwise warn on every run that it cannot compare itself with
+# anything.
 #
 # Taken from make's command line only: a GHST_RELEASE left in someone's
 # environment must not quietly switch these checks off for scanx.
@@ -1233,10 +1234,10 @@ sec/scan/trivy/img: __ghst-provenance # Scan Docker image (IMAGE=name:tag)
 # for freshness and named in provenance the same way. It had an image of its
 # own until now (semgrep/semgrep, pinned by digest): a second pull of 1.5 GB,
 # and a second set of OS packages nobody here scanned. The version is fixed by
-# cli/semgrep/requirements.txt, with the hash of every wheel, and
-# actions/scanner/semgrep installs the same version, so a local scan and a CI
-# scan run the same Semgrep; scripts/check-semgrep-config.py fails the build if
-# the two drift apart.
+# cli/semgrep/requirements.txt, with the hash of every wheel, and CI scans run
+# this same image, so a local scan and a CI scan run the same Semgrep;
+# scripts/check-semgrep-config.py fails the build if the lock and its source
+# drift apart.
 #
 # SEMGREP_IMAGE stays overridable, to compare against another build.
 SEMGREP_IMAGE ?= $(__GHST_IMAGE)

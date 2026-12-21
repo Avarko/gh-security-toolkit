@@ -265,7 +265,7 @@ self_update() {
 # Findings block the commit. Not being able to scan -- Docker not running, no
 # image and no network -- warns and lets the commit through, unless
 # SCANX_HOOK_STRICT=1: a hook that blocks every commit while Docker is down
-# gets uninstalled. A repository whose CI runs actions/scanner/trufflehog
+# gets uninstalled. A repository whose CI runs the secret-scan workflow
 # scans the same changes there again; one without has only this. `git commit
 # --no-verify` skips the hook once, for a finding that is not a secret and
 # cannot take a `# trufflehog:ignore` comment.

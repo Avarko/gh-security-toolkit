@@ -1,0 +1,360 @@
+# Calls the toolkit's reusable workflows as a caller would -- each from its
+# own job, with a permissions ceiling, the inputs handed over as artifacts --
+# against a project with known findings, on both architectures.
+#
+# The point is the failure a reader cannot see: a scan that ran and found
+# nothing looks exactly like one that read nothing. So the checks below are
+# for specific findings that must be there, not for the absence of errors.
+#
+# The project is written at run time rather than committed: a lockfile with a
+# vulnerable lodash in the repository would be a Dependabot alert on the
+# toolkit itself, forever.
+#
+# The workflows are called as ./.github/workflows/<x>.yml: from the same
+# commit as this file, which is what a caller pinning that commit gets.
+# Publishing to GitHub Pages is not exercised (a pull request cannot deploy);
+# the site is built from the security scan's results by build-site.sh, the
+# script the Pages build runs.
+#
+# Not a required check: it only runs when what it tests changes, and a
+# required check that does not run blocks the pull request. The release
+# workflow calls it too, on the commit it is about to tag.
+name: Test workflows
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/scan.yml
+      - .github/workflows/security-scan.yml
+      - .github/workflows/test-reports.yml
+      - .github/workflows/secret-scan.yml
+      - .github/workflows/test-workflows.yml
+      - lib/**
+      - image.ref
+      - Makefile.scanners
+      - dashboard/**
+      - scripts/github_pages_builder.java
+      - src/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/scan.yml
+      - .github/workflows/security-scan.yml
+      - .github/workflows/test-reports.yml
+      - .github/workflows/secret-scan.yml
+      - .github/workflows/test-workflows.yml
+      - lib/**
+      - image.ref
+      - Makefile.scanners
+      - dashboard/**
+      - scripts/github_pages_builder.java
+      - src/**
+  workflow_dispatch:
+  workflow_call:
+
+permissions: {}
+
+env:
+  IMAGE: alpine@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+
+jobs:
+  fixture:
+    name: Fixture (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions: {}
+    steps:
+      - name: Write a project with known findings
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/fixture"
+          mkdir -p "$dir"
+          cd "$dir"
+          # lodash 4.17.20: CVE-2021-23337 (HIGH), among others.
+          cat > package.json <<'EOF'
+          { "name": "fixture", "version": "1.0.0", "dependencies": { "lodash": "4.17.20" } }
+          EOF
+          cat > package-lock.json <<'EOF'
+          {
+            "name": "fixture",
+            "version": "1.0.0",
+            "lockfileVersion": 3,
+            "requires": true,
+            "packages": {
+              "": { "name": "fixture", "version": "1.0.0", "dependencies": { "lodash": "4.17.20" } },
+              "node_modules/lodash": {
+                "version": "4.17.20",
+                "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.20.tgz",
+                "integrity": "sha512-PlhdFcillOINfeV7Ni6oF1TAEayyZBoZ8bcshTHqOYJYlrqzRK5hagpagky5o4HfCzzd1TRkXPMFq6cKk9rGmA=="
+              }
+            }
+          }
+          EOF
+          # No USER: DS-0002 (HIGH).
+          printf 'FROM alpine:3.20\nRUN echo hi\n' > Dockerfile
+          # The same project with a Semgrep configuration that cannot load.
+          broken="$RUNNER_TEMP/broken"
+          cp -R "$dir" "$broken"
+          printf 'rules: [\n' > "$broken/.semgrep.yaml"
+
+      - name: Save an image as a build job would
+        run: |
+          set -euo pipefail
+          docker pull -q "$IMAGE"
+          docker tag "$IMAGE" fixture-image:test
+          mkdir -p "$RUNNER_TEMP/image"
+          docker save fixture-image:test -o "$RUNNER_TEMP/image/image.tar"
+
+      - name: Upload the project
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: fixture-${{ matrix.arch }}
+          path: ${{ runner.temp }}/fixture
+          retention-days: 1
+
+      - name: Upload the broken project
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: broken-${{ matrix.arch }}
+          path: ${{ runner.temp }}/broken
+          include-hidden-files: true
+          retention-days: 1
+
+      - name: Upload the image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: image-${{ matrix.arch }}
+          path: ${{ runner.temp }}/image/image.tar
+          retention-days: 1
+
+  scan:
+    name: scan.yml (${{ matrix.arch }})
+    needs: fixture
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    # The most a caller would grant. actions: read is for the baseline job;
+    # the scan job asks for contents: read only.
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/scan.yml
+    with:
+      channel: selftest-${{ matrix.arch }}
+      runner: ${{ matrix.runner }}
+      fs-artifact: fixture-${{ matrix.arch }}
+      image-artifact: image-${{ matrix.arch }}
+      image-ref: fixture-image:test
+
+  scan-broken:
+    name: scan.yml, broken Semgrep configuration
+    needs: fixture
+    permissions:
+      contents: read
+    uses: ./.github/workflows/scan.yml
+    with:
+      fs-artifact: broken-amd64
+      scanners: semgrep
+      fail-on-error: false
+
+  check-scan:
+    name: Check scan.yml (${{ matrix.arch }})
+    needs: [scan, scan-broken]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: image.ref
+          sparse-checkout-cone-mode: false
+
+      - name: Download the results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: scan-results-selftest-${{ matrix.arch }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/out
+
+      - name: Download the broken run's results
+        if: matrix.arch == 'amd64'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: scan-results-run-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/broken
+
+      - name: Check the reports
+        env:
+          OUT: ${{ runner.temp }}/out
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          MANIFEST="$OUT/manifest.json"
+          check() {
+            if jq -e "$2" "$1" >/dev/null; then
+              echo "ok: $3"
+            else
+              echo "::error::$3 ($1)"
+              failed=1
+            fi
+          }
+          failed=0
+          image=$(grep -v -E '^[[:space:]]*(#|$)' image.ref | head -n 1)
+          check "$MANIFEST" '.format_version | startswith("2.")' "manifest format 2.x"
+          check "$MANIFEST" '[.scanners[] | .status] | all(. == "ok")' "every scanner ok"
+          if jq -e --arg image "$image" '.toolkit.image == $image' "$MANIFEST" >/dev/null; then
+            echo "ok: manifest names the pinned image"
+          else
+            echo "::error::manifest does not name $image"
+            failed=1
+          fi
+          if jq -e --arg sha "$SHA" '.toolkit.release == $sha' "$MANIFEST" >/dev/null; then
+            echo "ok: manifest names the toolkit commit the workflow ran from"
+          else
+            echo "::error::manifest's toolkit.release is not $SHA"
+            failed=1
+          fi
+          check "$MANIFEST" '.databases.main | test("^[0-9]{8}$")' "database version recorded"
+          if jq -e --arg sha "$SHA" '.target.git.commit == $sha' "$MANIFEST" >/dev/null; then
+            echo "ok: target commit recorded for files from an artifact"
+          else
+            echo "::error::target commit is not $SHA"
+            failed=1
+          fi
+          check "$OUT/trivy-fs.json" '[.Results[]?.Vulnerabilities[]?.VulnerabilityID] | index("CVE-2021-23337")' "fs scan finds CVE-2021-23337 in lodash"
+          check "$OUT/trivy-config.json" '[.Results[]?.Misconfigurations[]? | select(.Status == "FAIL") | .ID] | index("DS-0002")' "config scan finds DS-0002"
+          check "$OUT/trivy-image.json" '.SchemaVersion == 2 and .ArtifactName == "fixture-image:test"' "image scan reported on the image"
+          check "$OUT/semgrep.json" '(.paths.scanned | length) > 0' "semgrep scanned files"
+          check "$MANIFEST" '.target.config_files == []' "no project config reported for the fixture"
+          check "$OUT/findings.json" '[.findings[]? | .id] | index("CVE-2021-23337")' "findings.json carries the CVE"
+          exit "$failed"
+
+      # The other half: a Semgrep that could not run its rules still writes
+      # a JSON report, with nothing scanned. It has to come out as failed.
+      - name: Check the broken configuration is reported as failed
+        if: matrix.arch == 'amd64'
+        env:
+          MANIFEST: ${{ runner.temp }}/broken/manifest.json
+        run: |
+          set -euo pipefail
+          jq -e '.scanners.semgrep.status == "failed" and .scanners.fs.status == "skipped"
+                 and (.target.config_files | index(".semgrep.yaml"))' "$MANIFEST" >/dev/null \
+            || { jq . "$MANIFEST"; echo "::error::a Semgrep run that scanned nothing was not reported as failed"; exit 1; }
+          echo "ok: broken Semgrep configuration reported as failed"
+
+  security-scan:
+    name: security-scan.yml
+    needs: fixture
+    permissions:
+      contents: read
+    uses: ./.github/workflows/security-scan.yml
+    with:
+      channel: selftest
+      fs-artifact: fixture-amd64
+      image-artifact: image-amd64
+      image-ref: fixture-image:test
+      publish: artifact
+
+  check-security-scan:
+    name: Check security-scan.yml, and build its site
+    needs: security-scan
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: ${{ needs.security-scan.outputs.results-artifact }}
+          path: ${{ runner.temp }}/results
+
+      - name: Check the results the Pages builder reads
+        env:
+          OUT: ${{ runner.temp }}/results
+        run: |
+          set -euo pipefail
+          jq -e '[.Results[]?.Vulnerabilities[]?.VulnerabilityID] | index("CVE-2021-23337")' "$OUT/trivy-fs-results.json" >/dev/null \
+            || { echo "::error::trivy-fs-results.json lacks the lodash CVE"; exit 1; }
+          jq -e '[.Results[]?.Misconfigurations[]? | select(.Status == "FAIL") | .ID] | index("DS-0002")' "$OUT/trivy-fs-results.json" >/dev/null \
+            || { echo "::error::trivy-fs-results.json lacks the config scan's DS-0002"; exit 1; }
+          jq -e '.ArtifactName == "fixture-image:test"' "$OUT/trivy-image-results.json" >/dev/null \
+            || { echo "::error::trivy-image-results.json is not of the image"; exit 1; }
+          jq -e '.results | type == "array"' "$OUT/semgrep-results.json" >/dev/null \
+            || { echo "::error::semgrep-results.json missing"; exit 1; }
+          jq -e '.channel == "selftest"' "$OUT/scan-context.json" >/dev/null \
+            || { echo "::error::scan-context.json does not name the channel"; jq . "$OUT/scan-context.json"; exit 1; }
+          echo "ok: results"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: '>=26.15.1'
+
+      - name: Build the site with no history, then again on top of it
+        env:
+          OUT: ${{ runner.temp }}/results
+        run: |
+          set -euo pipefail
+          lib/pages/build-site.sh "$OUT" "$RUNNER_TEMP/no-history" "$RUNNER_TEMP/pages-1"
+          site="$RUNNER_TEMP/pages-1/site"
+          [ -s "$site/index.html" ] || { echo "::error::no index.html"; exit 1; }
+          jq -e '[.scans[] | select(.channel == "selftest")] | length == 1' "$site/data/hist/scan-history.json" >/dev/null \
+            || { echo "::error::scan-history.json has no selftest scan"; exit 1; }
+          # The archive is what the next run's history job hands over.
+          mkdir -p "$RUNNER_TEMP/history"
+          cp "$RUNNER_TEMP/pages-1/site-data/scan-history.tar.gz" "$RUNNER_TEMP/history/"
+          # A later scan: scan-context.json names the run by the second.
+          sleep 1
+          INPUT_OUTPUT_FILE="$OUT/scan-context.json" INPUT_CHANNEL=selftest INPUT_TYPE=security-scan \
+            lib/security-scan/create-scan-context.sh
+          lib/pages/build-site.sh "$OUT" "$RUNNER_TEMP/history" "$RUNNER_TEMP/pages-2"
+          jq -e '[.scans[] | select(.channel == "selftest")] | length == 2' "$RUNNER_TEMP/pages-2/site/data/hist/scan-history.json" >/dev/null \
+            || { echo "::error::the second build did not keep the first scan's history"; exit 1; }
+          echo "ok: site built, history carried over"
+
+  secret-scan:
+    name: secret-scan.yml
+    permissions:
+      contents: read
+    uses: ./.github/workflows/secret-scan.yml
+    with:
+      scan-type: filesystem
+      fail-on-findings: false
+
+  check-secret-scan:
+    name: Check secret-scan.yml
+    needs: secret-scan
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Check the outputs
+        env:
+          COUNT: ${{ needs.secret-scan.outputs.findings-count }}
+          VERIFIED: ${{ needs.secret-scan.outputs.has-verified }}
+        run: |
+          [[ $COUNT =~ ^[0-9]+$ ]] || { echo "::error::findings-count is '$COUNT'"; exit 1; }
+          [ "$VERIFIED" = false ] || { echo "::error::verification is off, yet has-verified is '$VERIFIED'"; exit 1; }
+          echo "ok: $COUNT finding(s) in the toolkit's own files"

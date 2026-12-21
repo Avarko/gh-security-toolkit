@@ -16,18 +16,11 @@ version: 2
 
 updates:
   - package-ecosystem: github-actions
-    # "/" reaches .github/workflows and a root action.yml, and nothing else.
-    # Composite actions in subdirectories are invisible to it, so the nine
-    # third-party pins that actually run on consumer runners would go
-    # unmaintained -- the exact set this is for. The two globs cover both
-    # depths we use (actions/summarizer, actions/scanner/trivy). Single "*"
-    # only: "**" recursion is not something the reference spells out, and an
-    # unverified pattern that silently matches nothing is how this file would
-    # look like it was working.
+    # "/" reaches .github/workflows, which since v3 is all there is: the
+    # toolkit is reusable workflows only, and their third-party pins run on
+    # the callers' runners -- the set this is for.
     directories:
       - "/"
-      - "/actions/*"
-      - "/actions/*/*"
     schedule:
       interval: weekly
     # A release has to have been out a week before it is proposed: long
@@ -42,14 +35,9 @@ updates:
         patterns:
           - "*"
     ignore:
-      # Our own actions call their siblings at one commit, the base the
-      # release is prepared from; a release pull request moves them all
-      # together. That commit has no tag, so Dependabot would move each to
-      # main's head on its own.
-      # See SECURITY.md F-6 and scripts/check-internal-action-refs.py, which
-      # fails the build if they drift apart.
-      - dependency-name: Avarko/gh-security-toolkit/*
-      - dependency-name: Avarko/gh-security-toolkit   # the root form, no path
+      # The toolkit's workflows call each other only by local path
+      # (./.github/workflows/...); scripts/check-no-actions.py fails the
+      # build on a reference by name. Nothing for Dependabot to move.
 
       # jbangdev/setup-jbang was ignored here for one commit and then deleted
       # instead, so no rule is needed for it. The reasoning is worth keeping in

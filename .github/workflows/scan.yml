@@ -1,0 +1,362 @@
+name: "gh-security-toolkit: scan"
+
+# Scans a repository (and optionally a container image) with the toolkit's
+# pinned scanner image, the same Makefile.scanners targets `scanx scan` runs
+# locally, and turns the reports into findings.json compared with the
+# channel's previous scan. Optionally notifies Slack about new findings.
+# Publishes nothing: the reports are an artifact of the run.
+#
+#   scan:
+#     uses: Avarko/gh-security-toolkit/.github/workflows/scan.yml@<commit>  # v3.x.y
+#     permissions:
+#       contents: read
+#       actions: read       # the previous scan's findings (baseline job only)
+#     with:
+#       channel: nightly
+#       save-baseline: ${{ github.event_name != 'pull_request' }}
+#       fail-on: HIGH
+#     secrets:
+#       slack-webhook-url: ${{ secrets.SECURITY_SLACK_WEBHOOK }}
+#
+# Every job runs on a runner of its own with only what it needs:
+#
+#   baseline  actions: read    this toolkit's fetch-baseline.sh (from the
+#                              pinned commit), gh and jq; nothing of the
+#                              caller's repository and no scanner runs
+#   scan      contents: read   this toolkit's scripts and scanners, checked
+#                              out from job.workflow_sha (the pinned commit)
+#   notify    none             this toolkit's Slack script and the webhook
+#                              (or bot token), which no other job sees
+#
+# What a caller can rely on within v3: these inputs, outputs and artifact
+# names, the report file names and manifest.json's and findings.json's
+# existing fields keep their names, types and meaning. Additions are not
+# breaking; anything else is v4.
+
+on:
+  workflow_call:
+    inputs:
+      channel:
+        description: >
+          Scan stream to compare with (letters, digits, - and _; at most 35; starting and ending with a letter or digit).
+          The baseline is the artifact security-findings-<channel> of the
+          newest earlier run on baseline-branch. Empty: no comparison, no
+          baseline.
+        type: string
+        required: false
+        default: ""
+      path:
+        description: "Directory to scan inside the checkout (or inside fs-artifact). Its trivy.yaml, .trivyignore, .semgrepignore and so on apply."
+        type: string
+        required: false
+        default: "."
+      fs-artifact:
+        description: "Name of an artifact of this run holding the files to scan, instead of a checkout of the commit that triggered the run."
+        type: string
+        required: false
+        default: ""
+      image-artifact:
+        description: "Name of an artifact of this run holding the image to scan as one `docker save` tar. Empty: no image scan."
+        type: string
+        required: false
+        default: ""
+      image-ref:
+        description: "The image's name:tag inside that tar. Required with image-artifact."
+        type: string
+        required: false
+        default: ""
+      scanners:
+        description: "Comma-separated subset of fs, config, semgrep, image. Empty: fs,config,semgrep, plus image with an image."
+        type: string
+        required: false
+        default: ""
+      secret-scan:
+        description: "'true': also scan the files (not the history) for secrets with TruffleHog; its findings join findings.json."
+        type: boolean
+        required: false
+        default: false
+      fail-on-error:
+        description: "Fail when a scanner did not complete or the database update failed. Findings never do; see fail-on."
+        type: boolean
+        required: false
+        default: true
+      save-baseline:
+        description: >
+          Upload this scan's findings.json as security-findings-<channel>,
+          the next run's baseline. Set it on runs of baseline-branch only
+          (push, schedule), not on pull requests. Not saved when fail-on
+          fails the run.
+        type: boolean
+        required: false
+        default: false
+      baseline-branch:
+        description: "Only artifacts from runs on this branch are a baseline. Default: the repository's default branch."
+        type: string
+        required: false
+        default: ""
+      baseline-retention-days:
+        description: "Days to keep a saved baseline (1-90). 0: the repository's default."
+        type: number
+        required: false
+        default: 0
+      fail-on:
+        description: "Fail when there are NEW findings at or above CRITICAL, HIGH, MEDIUM or LOW since the baseline; 'none' never fails."
+        type: string
+        required: false
+        default: "none"
+      notify-on:
+        description: "With a Slack secret: notify about new findings at critical_only, high_and_critical or all."
+        type: string
+        required: false
+        default: "critical_only"
+      slack-channel:
+        description: "Slack channel ID or name, with slack-bot-token."
+        type: string
+        required: false
+        default: ""
+      runner:
+        description: "Runner label for the scan job, for example ubuntu-24.04-arm to scan an arm64 image natively. The other jobs run on ubuntu-24.04."
+        type: string
+        required: false
+        default: "ubuntu-24.04"
+    secrets:
+      slack-webhook-url:
+        description: "Slack incoming webhook. Only the notify job receives it."
+        required: false
+      slack-bot-token:
+        description: "Slack bot token (instead of a webhook, with slack-channel). Only the notify job receives it."
+        required: false
+    outputs:
+      results-artifact:
+        description: "Name of the artifact with the reports, manifest.json, findings.json and FINDINGS.md."
+        value: ${{ jobs.scan.outputs.results-artifact }}
+      new-high-critical:
+        description: "Number of new HIGH and CRITICAL findings since the baseline (0 without one)."
+        value: ${{ jobs.scan.outputs.new-high-critical }}
+      has-previous:
+        description: "Whether there was a baseline to compare with."
+        value: ${{ jobs.scan.outputs.has-previous }}
+
+permissions: {}
+
+jobs:
+  baseline:
+    name: Previous findings
+    if: inputs.channel != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+    steps:
+      - name: Check out this toolkit's baseline script at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: _toolkit
+          persist-credentials: false
+          sparse-checkout: lib/findings
+
+      - name: Fetch the newest baseline
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+          OUT: ${{ runner.temp }}/baseline
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_BASELINE_BRANCH: ${{ inputs.baseline-branch }}
+          REPOSITORY_ID: ${{ github.repository_id }}
+        run: '"$TOOLKIT/lib/findings/fetch-baseline.sh" "$OUT"'
+
+      - name: Hand it to the scan job
+        if: steps.find.outputs.found == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: __gh_security_toolkit__previous_findings
+          overwrite: true
+          path: ${{ runner.temp }}/baseline
+          retention-days: 1
+          if-no-files-found: error
+
+  scan:
+    name: Scan
+    needs: baseline
+    if: ${{ !cancelled() && (needs.baseline.result == 'success' || needs.baseline.result == 'skipped') }}
+    runs-on: ${{ inputs.runner }}
+    permissions:
+      contents: read
+    outputs:
+      results-artifact: ${{ steps.check.outputs.results }}
+      new-high-critical: ${{ steps.findings.outputs.new-high-critical }}
+      has-previous: ${{ steps.findings.outputs.has-previous }}
+    steps:
+      - name: Check the inputs
+        id: check
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          SAVE_BASELINE: ${{ inputs.save-baseline }}
+          IMAGE_ARTIFACT: ${{ inputs.image-artifact }}
+          IMAGE_REF: ${{ inputs.image-ref }}
+          RETENTION: ${{ inputs.baseline-retention-days }}
+          NOTIFY_ON: ${{ inputs.notify-on }}
+        run: |
+          set -euo pipefail
+          if [ -n "$CHANNEL" ] && ! [[ $CHANNEL =~ ^[A-Za-z0-9]([A-Za-z0-9_-]{0,33}[A-Za-z0-9])?$ ]]; then
+            echo "::error::channel '$CHANNEL': letters, digits, - and _, at most 35, starting and ending with a letter or digit"; exit 1
+          fi
+          if [ "$SAVE_BASELINE" = true ] && [ -z "$CHANNEL" ]; then echo "::error::save-baseline needs a channel"; exit 1; fi
+          [[ $RETENTION =~ ^([0-9]|[1-8][0-9]|90)$ ]] || { echo "::error::baseline-retention-days must be 0-90, not '$RETENTION'"; exit 1; }
+          if [ -n "$IMAGE_ARTIFACT" ] && [ -z "$IMAGE_REF" ]; then echo "::error::image-artifact needs image-ref"; exit 1; fi
+          if [ -z "$IMAGE_ARTIFACT" ] && [ -n "$IMAGE_REF" ]; then echo "::error::image-ref needs image-artifact: the image comes to this job as an artifact"; exit 1; fi
+          case "$NOTIFY_ON" in critical_only|high_and_critical|all) ;; *) echo "::error::notify-on must be critical_only, high_and_critical or all"; exit 1 ;; esac
+          echo "results=scan-results-${CHANNEL:-run}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the repository
+        if: inputs.fs-artifact == ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: src
+          persist-credentials: false
+
+      - name: Download the files to scan
+        if: inputs.fs-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: ${{ inputs.fs-artifact }}
+          path: src
+
+      - name: Check out this toolkit at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: _toolkit
+          persist-credentials: false
+
+      - name: Download the image
+        if: inputs.image-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: ${{ inputs.image-artifact }}
+          path: ${{ runner.temp }}/image
+
+      - name: Load the image
+        if: inputs.image-artifact != ''
+        env:
+          IMAGE_DIR: ${{ runner.temp }}/image
+          IMAGE_REF: ${{ inputs.image-ref }}
+        run: |
+          set -euo pipefail
+          mapfile -t tars < <(find "$IMAGE_DIR" -type f -name '*.tar')
+          [ "${#tars[@]}" -eq 1 ] || { echo "::error::the image artifact must hold exactly one .tar (docker save), found ${#tars[@]}"; exit 1; }
+          docker load -i "${tars[0]}"
+          docker image inspect "$IMAGE_REF" >/dev/null || { echo "::error::the tar does not contain $IMAGE_REF"; exit 1; }
+
+      - name: Scan
+        env:
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+          TOOLKIT_REF: ${{ job.workflow_sha }}
+          TOOLKIT_REPOSITORY: ${{ job.workflow_repository }}
+          INPUT_PATH: src/${{ inputs.path }}
+          INPUT_IMAGE_REF: ${{ inputs.image-ref }}
+          INPUT_SCANNERS: ${{ inputs.scanners }}
+          INPUT_OUTPUT_DIR: ${{ runner.temp }}/scan
+          INPUT_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+          INPUT_TARGET_COMMIT: ${{ github.sha }}
+          INPUT_TARGET_REMOTE: ${{ github.server_url }}/${{ github.repository }}
+        run: '"$TOOLKIT/lib/scan/scan.sh"'
+
+      - name: Scan for secrets
+        if: inputs.secret-scan
+        env:
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+          INPUT_PATH: src/${{ inputs.path }}
+          INPUT_SCAN_TYPE: filesystem
+          INPUT_OUTPUT_DIR: ${{ runner.temp }}/scan
+          INPUT_FAIL_ON_FINDINGS: "false"
+        run: '"$TOOLKIT/lib/trufflehog/trufflehog.sh"'
+
+      - name: Download the baseline
+        if: needs.baseline.outputs.found == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: __gh_security_toolkit__previous_findings
+          path: ${{ runner.temp }}/baseline
+
+      - name: Findings
+        id: findings
+        env:
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+          INPUT_SCAN_DIR: ${{ runner.temp }}/scan
+          INPUT_PREVIOUS: ${{ needs.baseline.outputs.found == 'true' && format('{0}/baseline/findings.json', runner.temp) || '' }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        run: '"$TOOLKIT/lib/findings/run.sh"'
+
+      - name: Upload the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ${{ steps.check.outputs.results }}
+          path: ${{ runner.temp }}/scan
+          if-no-files-found: error
+
+      - name: Save findings.json as the next run's baseline
+        if: inputs.save-baseline && steps.findings.outputs.fail == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: security-findings-${{ inputs.channel }}
+          path: ${{ steps.findings.outputs.findings }}
+          retention-days: ${{ inputs.baseline-retention-days }}
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Fail on new findings
+        if: steps.findings.outputs.fail == 'true'
+        env:
+          FAIL_ON: ${{ inputs.fail-on }}
+        run: |
+          echo "::error::new findings at $FAIL_ON or above since the previous scan; see FINDINGS.md in the job summary"
+          exit 1
+
+  notify:
+    name: Notify Slack
+    needs: scan
+    # A secret cannot be tested in `if:`; the step does nothing without one.
+    # has-previous is set once findings.json exists, whether or not fail-on
+    # then fails the scan job.
+    if: ${{ !cancelled() && needs.scan.outputs.has-previous != '' }}
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Check out this toolkit at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: _toolkit
+          persist-credentials: false
+          sparse-checkout: lib/slack
+
+      - name: Download the results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: ${{ needs.scan.outputs.results-artifact }}
+          path: ${{ runner.temp }}/results
+
+      - name: Notify
+        env:
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+          FINDINGS: ${{ runner.temp }}/results/findings.json
+          NOTIFY_ON: ${{ inputs.notify-on }}
+          SLACK_WEBHOOK_URL: ${{ secrets.slack-webhook-url }}
+          SLACK_BOT_TOKEN: ${{ secrets.slack-bot-token }}
+          SLACK_CHANNEL: ${{ inputs.slack-channel }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SLACK_WEBHOOK_URL" ] && [ -z "$SLACK_BOT_TOKEN" ]; then
+            echo "No Slack secret given; not notifying"
+            exit 0
+          fi
+          "$TOOLKIT/lib/slack/from-findings.sh"

@@ -3,12 +3,12 @@
 
 Two rules, and the second is the one experience argued for.
 
-First: every third-party step inside actions/**/action.yml is pinned to a
-commit SHA. These run on the consumer's runner -- someone using
-security-scan@v1 executes them with that repository's token -- so a moved tag
-is a change to code we ship without shipping anything. Workflow files are
-exempt from this one rule: they run only on this repository, and requiring a
-SHA for all thirteen of them is a decision nobody has made yet.
+First: every third-party step in .github/workflows is pinned to a commit
+SHA. Since v3 the toolkit is a set of reusable workflows that run on the
+caller's runners, with the caller's token -- so a moved tag is a change to
+code we ship without shipping anything. The workflows that run only on this
+repository are held to the same rule: telling the two apart is one more thing
+to get wrong, and every one of them already pins.
 
 Second: the "# v1.2.3" after a SHA is resolved against the tag it names. That
 comment is the only human-readable part of the pin and nothing has been
@@ -18,13 +18,6 @@ what runs still point at a release three majors back. It happened -- an
 upload-artifact pinned at v4.6.2 wearing a "# v7.0.1" label, found by review
 rather than by CI. A wrong comment is worse than no comment, because it is
 believed.
-
-The second rule applies to the workflows too, exemption from the first
-notwithstanding. Not having to pin is not the same as being allowed to pin to
-a lie: a workflow that has gone to the trouble of naming a commit is read by
-the same people, who believe the comment for the same reason. It costs an
-unpinned file nothing, since a file with no SHA pins gives it nothing to
-check.
 
 Where a pin names a commit with no tag, the comment carries the commit's date
 instead ("# Nov 11, 2025") and that is checked the same way.
@@ -244,14 +237,12 @@ def check_comment(repo, sha, comment):
 
 
 def main():
-    action_files = sorted(glob.glob("actions/**/action.yml", recursive=True))
-    workflow_files = sorted(glob.glob(".github/workflows/*.yml"))
+    workflow_files = sorted(glob.glob(".github/workflows/*.y*ml"))
 
     unpinned, mislabelled = [], []
     checked = 0
 
-    for path in action_files + workflow_files:
-        in_action = path in action_files
+    for path in workflow_files:
         with open(path, encoding="utf-8") as handle:
             for number, line in enumerate(handle, 1):
                 match = USES.match(line)
@@ -262,11 +253,10 @@ def main():
                     continue
                 target, _, version = ref.rpartition("@")
                 if target.startswith(INTERNAL):
-                    continue  # check-internal-action-refs.py owns these.
+                    continue  # check-no-actions.py refuses these.
 
                 if not SHA.match(version):
-                    if in_action:
-                        unpinned.append((path, number, ref))
+                    unpinned.append((path, number, ref))
                     continue
 
                 repo = "/".join(target.split("/")[:2])
@@ -276,10 +266,10 @@ def main():
                     mislabelled.append((path, number, target, complaint))
 
     if unpinned:
-        print("Third-party actions inside composite actions must be SHA-pinned:\n")
+        print("Third-party actions must be SHA-pinned:\n")
         for path, number, ref in unpinned:
             print(f"  {path}:{number}: {ref}")
-        print("\nThese execute on the consumer's runner, with their token.\n")
+        print("\nThe reusable workflows run them on the caller's runner, with its token.\n")
 
     if mislabelled:
         print("Pin comments that do not match what is pinned:\n")

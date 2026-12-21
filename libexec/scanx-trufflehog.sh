@@ -116,7 +116,7 @@ else
 fi
 case $scan_mount$out$work in *:*) die "a path with ':' in it cannot be mounted by docker: $scan_mount $out $work" ;; esac
 
-# The project's ignore file, the one the reworked actions/scanner/trufflehog reads: regexes
+# The project's ignore file, the one lib/trufflehog/trufflehog.sh reads in CI: regexes
 # against the path from the repository root. Comments and blank lines are
 # dropped; TruffleHog would take them for patterns.
 {

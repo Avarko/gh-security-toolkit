@@ -1,7 +1,7 @@
 # Checks that guard the toolkit's own invariants.
 #
 # These run on the repository itself rather than on a consumer's code. They
-# exist because the failures they catch are silent: an action that interpolates
+# exist because the failures they catch are silent: a workflow that interpolates
 # an input into a shell script still works perfectly for every well-behaved
 # value, and only misbehaves for the one that matters.
 name: Self-checks
@@ -28,15 +28,16 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          # The internal references name a commit, which must be in HEAD's history.
-          fetch-depth: 0
 
       - name: "No expressions inside run: bodies"
         run: python3 scripts/check-no-expressions-in-run.py
 
-      - name: Internal action references name one commit
-        run: python3 scripts/check-internal-action-refs.py
+      # The toolkit runs only as reusable workflows, each job with the
+      # permissions it names (SECURITY.md, Trust model): no action.yml a
+      # caller could run inside its own job, and the privileged Pages jobs
+      # the same in both workflows that have them.
+      - name: Nothing to call but the workflows
+        run: python3 scripts/check-no-actions.py
 
       # Resolves each pin's "# v1.2.3" against the tag it names, which nothing
       # was doing: the comment is the only part of a pin a reader understands,
@@ -65,14 +66,20 @@ jobs:
       - name: scanx scripts pass shellcheck
         run: shellcheck --shell=sh bin/scanx install.sh uninstall.sh libexec/scanx-trufflehog.sh
 
-      - name: Workflows and actions parse
+      # The workflows' code: everything a job runs besides GitHub's actions.
+      - name: lib scripts pass shellcheck
         run: |
           set -euo pipefail
-          shopt -s globstar nullglob
-          for f in .github/workflows/*.yml actions/**/action.yml; do
+          shopt -s globstar
+          shellcheck --severity=warning lib/**/*.sh
+
+      - name: Workflows parse
+        run: |
+          set -euo pipefail
+          for f in .github/workflows/*.yml; do
             python3 -c "import sys, yaml; yaml.safe_load(open(sys.argv[1]))" "$f"
           done
-          echo "All workflow and action files parse."
+          echo "All workflow files parse."
 
   dashboard:
     name: Dashboard
@@ -82,9 +89,8 @@ jobs:
         working-directory: dashboard
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Build dashboard with the composite action
-        uses: ./actions/builder/dashboard
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
@@ -96,6 +102,9 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+
+      - name: Build
+        run: npm run build
 
       - name: Test
         run: npm test
