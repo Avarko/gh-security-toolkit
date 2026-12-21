@@ -1,0 +1,3 @@
+# Test branch only: log every outbound request of test-workflows on the
+# firewall runner, to build the toolkit's allow list.
+mode: log
