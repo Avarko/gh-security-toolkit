@@ -51,6 +51,12 @@ if grep -qE '(^/|(^|/)\.\.(/|$))' <<<"$names"; then
     echo "::error::previous site data has absolute or parent paths; not restoring it" >&2
     exit 1
 fi
+# archive-scan-history.sh archives data/ and nothing else. Anything outside
+# it (an index.html, assets/) would be deployed as part of the site.
+if grep -qvE '^(\./)?data(/|$)' <<<"$names"; then
+    echo "::error::previous site data has files outside data/; not restoring it" >&2
+    exit 1
+fi
 
 echo "📦 Restoring GitHub Pages site data from the previous run..."
 tar -xzf "$ARCHIVE" -C "$PAGES_ROOT" --no-same-owner --no-same-permissions

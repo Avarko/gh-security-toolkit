@@ -20,7 +20,7 @@ name: "gh-security-toolkit: test reports"
 #
 # The jobs and what each may do are those of security-scan.yml, whose
 # history, deploy and cleanup jobs this file repeats word for word
-# (scripts/check-workflows.py checks that they stay the same): the toolkit's
+# (scripts/check-no-actions.py checks that they stay the same): the toolkit's
 # code runs only in build, with contents: read, from job.workflow_sha.
 
 on:
@@ -50,11 +50,14 @@ on:
         required: false
         default: ""
       publish:
-        description: "'pages': publish to GitHub Pages. 'artifact': only upload the prepared reports as test-reports-<channel>."
+        description: "'pages': publish to GitHub Pages. 'artifact': only upload the prepared reports as test-reports-<channel>-<run attempt> (output results-artifact)."
         type: string
         required: false
         default: "pages"
     outputs:
+      results-artifact:
+        description: "Name of the artifact with the prepared reports (publish: artifact)."
+        value: ${{ jobs.build.outputs.results-artifact }}
       page-url:
         description: "URL of the deployed dashboard (publish: pages)."
         value: ${{ jobs.deploy.outputs.page-url }}
@@ -71,30 +74,57 @@ jobs:
       pages: read
     outputs:
       found: ${{ steps.find.outputs.found }}
+      handoff-id: ${{ steps.handoff.outputs.artifact-id }}
     steps:
       - name: Refuse a public Pages site
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          public=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq '.public' 2>/dev/null || echo unknown)
+          # Fails closed: only a site known to be private, or none at all
+          # yet (404), goes ahead.
+          if out=$(gh api "repos/${GITHUB_REPOSITORY}/pages" 2>&1); then
+            public=$(jq -r '.public' <<<"$out")
+          elif grep -q 'HTTP 404' <<<"$out"; then
+            public=none
+          else
+            echo "::error::could not read the GitHub Pages settings of ${GITHUB_REPOSITORY}: $out"
+            exit 1
+          fi
           case "$public" in
-            true)
-              echo "::error::GitHub Pages of ${GITHUB_REPOSITORY} is public. Scan results must not be published there: make it private (Settings, Pages) or use publish: artifact."
-              exit 1 ;;
             false) echo "GitHub Pages is private" ;;
-            *) echo "::warning::Could not read the Pages visibility (Pages not enabled yet?). Check after the first deployment that it is private." ;;
+            none) echo "::warning::GitHub Pages is not enabled yet. Make it private (Settings, Pages) before results are deployed." ;;
+            *)
+              echo "::error::GitHub Pages of ${GITHUB_REPOSITORY} is not private (public: $public). Scan results must not be published there: make it private (Settings, Pages) or use publish: artifact."
+              exit 1 ;;
           esac
 
+      # Only site data from an earlier run of this repository on its default
+      # branch: a run on another branch, or a fork's pull request, can upload
+      # an artifact of the same name, and what is restored here is deployed.
       - name: Find the newest site data
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+          REPOSITORY_ID: ${{ github.repository_id }}
         run: |
           set -euo pipefail
+          if [ -z "$BRANCH" ]; then
+            BRANCH=$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.default_branch')
+          fi
+          [[ $REPOSITORY_ID =~ ^[0-9]+$ ]] || { echo "::error::github.repository_id is empty"; exit 1; }
           name=__gh_security_toolkit__github_pages_site_data
-          row=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100" \
-            --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | reverse | .[0] // empty | "\(.id) \(.workflow_run.id)"')
+          row=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100" |
+            jq -rs --arg name "$name" --arg branch "$BRANCH" \
+              --argjson repo "$REPOSITORY_ID" --argjson run "$GITHUB_RUN_ID" '
+              [.[].artifacts[]?
+               | select(.name == $name and (.expired | not)
+                   and .workflow_run.head_branch == $branch
+                   and .workflow_run.repository_id == $repo
+                   and .workflow_run.head_repository_id == $repo
+                   and .workflow_run.id != $run)]
+              | sort_by(.created_at) | reverse | .[0] // empty | "\(.id) \(.workflow_run.id)"')
           if [ -z "$row" ]; then
             echo "No previous site data: this run starts the history"
             echo "found=false" >> "$GITHUB_OUTPUT"
@@ -113,12 +143,14 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/history
 
+      # Named per channel and attempt, and handed over by id: two calls in
+      # one run must not take each other's.
       - name: Hand it to the build job
+        id: handoff
         if: steps.find.outputs.found == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: __gh_security_toolkit__previous_site_data
-          overwrite: true
+          name: __gh_security_toolkit__previous_site_data-${{ inputs.channel }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/history
           retention-days: 1
           if-no-files-found: error
@@ -132,6 +164,7 @@ jobs:
       contents: read
     outputs:
       site-data-id: ${{ steps.site_data.outputs.artifact-id }}
+      results-artifact: ${{ inputs.publish == 'artifact' && format('test-reports-{0}-{1}', inputs.channel, github.run_attempt) || '' }}
     steps:
       - name: Check the inputs
         env:
@@ -193,7 +226,7 @@ jobs:
         if: inputs.publish == 'artifact'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: test-reports-${{ inputs.channel }}
+          name: test-reports-${{ inputs.channel }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/results
           if-no-files-found: error
 
@@ -201,7 +234,7 @@ jobs:
         if: inputs.publish == 'pages' && needs.history.outputs.found == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: __gh_security_toolkit__previous_site_data
+          artifact-ids: ${{ needs.history.outputs.handoff-id }}
           path: ${{ runner.temp }}/history
 
       - name: Set up Node.js
@@ -235,7 +268,7 @@ jobs:
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
         with:
           path: ${{ runner.temp }}/pages/site
-          name: __gh_security_toolkit__github_pages_deployment
+          name: __gh_security_toolkit__github_pages_deployment-${{ inputs.channel }}-${{ github.run_attempt }}
           retention-days: 1
 
   deploy:
@@ -256,7 +289,7 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
         with:
-          artifact_name: __gh_security_toolkit__github_pages_deployment
+          artifact_name: __gh_security_toolkit__github_pages_deployment-${{ inputs.channel }}-${{ github.run_attempt }}
 
   cleanup:
     name: Remove older site data
@@ -266,6 +299,10 @@ jobs:
     permissions:
       actions: write
     steps:
+      # Only copies older than this run's, so a run that finished first
+      # cannot delete a later one's. Two overlapping publishes still both
+      # start from the same history and the later one's site wins; callers
+      # publishing often give the calling job a concurrency group (README).
       - name: Delete the site data artifacts this run replaced
         env:
           GH_TOKEN: ${{ github.token }}
@@ -274,8 +311,12 @@ jobs:
           set -euo pipefail
           [[ $KEEP =~ ^[0-9]+$ ]] || { echo "::error::no artifact id of this run's site data"; exit 1; }
           name=__gh_security_toolkit__github_pages_site_data
-          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100" \
-            --jq ".artifacts[] | select(.id != ${KEEP}) | .id" |
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100" |
+            jq -rs --argjson keep "$KEEP" '
+              [.[].artifacts[]?] as $all
+              | ($all | map(select(.id == $keep)) | .[0].created_at) as $mine
+              | if $mine == null then empty
+                else $all[] | select(.id != $keep and .created_at < $mine) | .id end' |
           while read -r id; do
             [[ $id =~ ^[0-9]+$ ]] || continue
             gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}" \

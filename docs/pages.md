@@ -75,7 +75,8 @@ builder reads its metadata from there.
 
 ## Deleting scans
 
-`manage-artifacts.yml` with `operation: DELETE_SCAN` removes scans from the
+`manage-artifacts.yml` with `operation: DELETE_SCAN` (inputs `scan_channel`,
+`scan_timestamps`, `confirm_deletion: DELETE`) removes scans from the
 history: one job downloads the site data (`actions: read`), one edits it with
 `scripts/delete_scan.java` from the pinned commit (no permissions), one
 deletes the copies it replaced (`actions: write`). The next publishing run

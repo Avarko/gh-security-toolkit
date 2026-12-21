@@ -102,6 +102,11 @@ jobs:
           broken="$RUNNER_TEMP/broken"
           cp -R "$dir" "$broken"
           printf 'rules: [\n' > "$broken/.semgrep.yaml"
+          # Test reports as a Maven build leaves them.
+          reports="$RUNNER_TEMP/reports"
+          mkdir -p "$reports/target/site/jacoco" "$reports/target/reports"
+          echo '<html><body>coverage 81%</body></html>' > "$reports/target/site/jacoco/index.html"
+          echo '<html><body>tests 12 passed</body></html>' > "$reports/target/reports/surefire.html"
 
       - name: Save an image as a build job would
         run: |
@@ -124,6 +129,13 @@ jobs:
           name: broken-${{ matrix.arch }}
           path: ${{ runner.temp }}/broken
           include-hidden-files: true
+          retention-days: 1
+
+      - name: Upload the test reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: reports-${{ matrix.arch }}
+          path: ${{ runner.temp }}/reports
           retention-days: 1
 
       - name: Upload the image
@@ -344,6 +356,47 @@ jobs:
           jq -e '[.scans[] | select(.channel == "selftest")] | length == 2' "$RUNNER_TEMP/pages-2/site/data/hist/scan-history.json" >/dev/null \
             || { echo "::error::the second build did not keep the first scan's history"; exit 1; }
           echo "ok: site built, history carried over"
+
+  test-reports:
+    name: test-reports.yml
+    needs: fixture
+    permissions:
+      contents: read
+      actions: write
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/test-reports.yml
+    with:
+      channel: selftest
+      reports-artifact: reports-amd64
+      jacoco-path: target/site/jacoco
+      surefire-path: target/reports
+      publish: artifact
+
+  check-test-reports:
+    name: Check test-reports.yml
+    needs: test-reports
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Download the prepared reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: ${{ needs.test-reports.outputs.results-artifact }}
+          path: ${{ runner.temp }}/out
+
+      - name: Check them
+        env:
+          OUT: ${{ runner.temp }}/out
+        run: |
+          set -euo pipefail
+          ls -R "$OUT"
+          grep -q 'coverage 81%' "$OUT/coverage/index.html" || { echo "::error::JaCoCo report not copied"; exit 1; }
+          grep -q 'tests 12 passed' "$OUT/tests/index.html" || { echo "::error::Surefire report not copied as tests/index.html"; exit 1; }
+          [ -s "$OUT/index.html" ] || { echo "::error::no landing page"; exit 1; }
+          jq -e '.channel == "selftest" and .type == "test-report"' "$OUT/scan-context.json" >/dev/null \
+            || { echo "::error::scan-context.json is not a test report of the channel"; jq . "$OUT/scan-context.json"; exit 1; }
+          echo "ok: test reports prepared"
 
   secret-scan:
     name: secret-scan.yml

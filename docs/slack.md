@@ -24,7 +24,7 @@ jobs:
       actions: read
     with:
       channel: nightly-master
-      save-baseline: ${{ github.event_name != 'pull_request' }}
+      save-baseline: ${{ github.event_name == 'push' || github.event_name == 'schedule' }}
       notify-on: high_and_critical
     secrets:
       slack-webhook-url: ${{ secrets.SLACK_WEBHOOK_URL }}

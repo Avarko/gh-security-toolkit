@@ -13,7 +13,10 @@ name: "gh-security-toolkit: scan"
 #       actions: read       # the previous scan's findings (baseline job only)
 #     with:
 #       channel: nightly
-#       save-baseline: ${{ github.event_name != 'pull_request' }}
+#       # Runs of the default branch that build its own code only: a
+#       # pull_request_target or workflow_run run reports the default branch
+#       # too, and would make a fork's findings the baseline.
+#       save-baseline: ${{ github.event_name == 'push' || github.event_name == 'schedule' }}
 #       fail-on: HIGH
 #     secrets:
 #       slack-webhook-url: ${{ secrets.SECURITY_SLACK_WEBHOOK }}
@@ -83,9 +86,10 @@ on:
       save-baseline:
         description: >
           Upload this scan's findings.json as security-findings-<channel>,
-          the next run's baseline. Set it on runs of baseline-branch only
-          (push, schedule), not on pull requests. Not saved when fail-on
-          fails the run.
+          the next run's baseline. Set it on push and schedule runs of
+          baseline-branch only: not on pull_request, pull_request_target or
+          workflow_run runs, which may carry a fork's code. Not saved when
+          fail-on fails the run. One call per channel per run.
         type: boolean
         required: false
         default: false
@@ -148,6 +152,7 @@ jobs:
       actions: read
     outputs:
       found: ${{ steps.find.outputs.found }}
+      handoff-id: ${{ steps.handoff.outputs.artifact-id }}
     steps:
       - name: Check out this toolkit's baseline script at the pinned commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -169,12 +174,14 @@ jobs:
           REPOSITORY_ID: ${{ github.repository_id }}
         run: '"$TOOLKIT/lib/findings/fetch-baseline.sh" "$OUT"'
 
+      # Named per channel and attempt, and handed over by id: two calls in
+      # one run (a matrix over channels) must not take each other's.
       - name: Hand it to the scan job
+        id: handoff
         if: steps.find.outputs.found == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: __gh_security_toolkit__previous_findings
-          overwrite: true
+          name: __gh_security_toolkit__previous_findings-${{ inputs.channel }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/baseline
           retention-days: 1
           if-no-files-found: error
@@ -281,7 +288,7 @@ jobs:
         if: needs.baseline.outputs.found == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: __gh_security_toolkit__previous_findings
+          artifact-ids: ${{ needs.baseline.outputs.handoff-id }}
           path: ${{ runner.temp }}/baseline
 
       - name: Findings

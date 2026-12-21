@@ -221,7 +221,11 @@ if [ -n "$image_ref" ]; then
 	image_target=$(jq -n --arg ref "$image_ref" \
 		--arg id "$(docker image inspect "$image_ref" --format '{{.Id}}' 2>/dev/null || true)" \
 		--arg repo_digest "$(docker image inspect "$image_ref" --format '{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' 2>/dev/null || true)" \
-		'{ref: $ref, id: ($id | select(. != "")), repo_digest: ($repo_digest | select(. != ""))}')
+		'def opt: if . == "" then null else . end;
+		 {ref: $ref, id: ($id | opt), repo_digest: ($repo_digest | opt)}')
+	# select() on an empty value used to make the whole object empty, not
+	# the field: an image loaded from a `docker save` tar has no repo
+	# digest, and the manifest could not be written.
 fi
 
 run_url=""

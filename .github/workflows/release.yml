@@ -39,9 +39,13 @@ jobs:
   # main may have moved since.
   test:
     if: github.repository == 'Avarko/gh-security-toolkit' && github.ref == 'refs/heads/main'
+    # The ceiling of the workflows it calls, whose Pages jobs it skips:
+    # GitHub checks every called job's permissions, run or not.
     permissions:
       contents: read
-      actions: read
+      actions: write
+      pages: write
+      id-token: write
     uses: ./.github/workflows/test-workflows.yml
 
   test-findings:
