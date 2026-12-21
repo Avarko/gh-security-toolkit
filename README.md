@@ -533,11 +533,16 @@ The same shape for every workflow:
 
 Recommended in the calling repository as well:
 
+- **Publish from the default branch.** `publish: pages` refuses any other
+  branch: the history is trusted only from default-branch runs. Use
+  `publish: artifact` elsewhere.
 - **One publish at a time.** Each Pages publish starts from the newest site
   data and replaces it; two that overlap both start from the same history,
   and the later deploy drops the other's scan. Give the calling jobs of
   `security-scan.yml` and `test-reports.yml` one concurrency group:
   `concurrency: {group: pages-${{ github.repository }}, cancel-in-progress: false}`.
+  A group holds one running and one pending job: a third that arrives while
+  one waits cancels the waiting one, so space scheduled publishes apart.
 - **One call per channel per run.** Result artifacts are named after the
   channel and the run attempt.
 - **Default token read-only** (Settings, Actions, General, Workflow
