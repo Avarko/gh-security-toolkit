@@ -95,11 +95,16 @@ Trailing `NAME=value` arguments are passed to make, e.g.
 > scanx scan trivy img my-app:scan
 > ```
 >
+> `scanx scan trivy img` scans a local image: a registry image has to be
+> pulled first (`docker pull <ref>`).
+>
 > For this toolkit itself the image is the scanner, and its OS packages are
-> fixed only in `cli/apko.lock.json`, which Trivy cannot read:
-> `scanx scan trivy img ghcr.io/avarko/gh-security-toolkit:main` (or the
-> image a local build produced). The published image went stale this way
-> once, with fixed glibc highs that no repository scan could see.
+> pinned only in `cli/apko.lock.json`, which Trivy cannot read. Scan the
+> published image, `scanx scan trivy img ghcr.io/avarko/gh-security-toolkit:main`
+> (scanx keeps that one pulled), and the OS layer a changed lock builds:
+> `make image/base`, then `scanx scan trivy img ghst-base:local-amd64` (or
+> `-arm64`). The published image went stale this way once, with fixed glibc
+> highs that no repository scan could see.
 
 ### Environment
 
