@@ -523,7 +523,9 @@ The same shape for every workflow:
 - a job of its own, with `uses:` pinned to a release's **commit**, the version
   in a comment after it;
 - a `permissions:` ceiling on that job: what the workflow's jobs ask for, no
-  more (each example below lists it);
+  more (each example below lists it). GitHub checks it against every job of
+  the called workflow, skipped ones included, so it is the same whatever the
+  inputs skip;
 - secrets by name only. **Never `secrets: inherit`**: it hands the workflow
   every secret the caller can read;
 - the image and the files to scan handed over as artifacts of the same run,
@@ -531,6 +533,13 @@ The same shape for every workflow:
 
 Recommended in the calling repository as well:
 
+- **One publish at a time.** Each Pages publish starts from the newest site
+  data and replaces it; two that overlap both start from the same history,
+  and the later deploy drops the other's scan. Give the calling jobs of
+  `security-scan.yml` and `test-reports.yml` one concurrency group:
+  `concurrency: {group: pages-${{ github.repository }}, cancel-in-progress: false}`.
+- **One call per channel per run.** Result artifacts are named after the
+  channel and the run attempt.
 - **Default token read-only** (Settings, Actions, General, Workflow
   permissions), so a job gets write access only where it says so.
 - **Cloud OIDC trust narrower than the repository.** A role that trusts
@@ -597,7 +606,10 @@ Without `fs-artifact` the workflow checks out the commit the run is for, with
       fs-artifact: app-files
       # Save only from the default branch: a pull request's scan is not a
       # baseline. Artifacts from other branches are never read anyway.
-      save-baseline: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+      # Push and schedule runs of the default branch only: a
+      # pull_request_target or workflow_run run reports the default branch
+      # too while it may carry a fork's code.
+      save-baseline: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule') }}
       fail-on: HIGH        # fail only on NEW findings at HIGH or above; default none
       notify-on: high_and_critical
     secrets:

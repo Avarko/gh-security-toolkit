@@ -66,7 +66,10 @@ workflow can only lower; secrets arrive only when named (the documentation
 never uses `secrets: inherit`); nothing from the caller's other jobs crosses
 over except the artifacts it uploads. Each workflow sets `permissions: {}` at
 the top and every job names its own, so a job that leaves the key out does not
-inherit the ceiling (`check-no-actions.py` checks both).
+inherit the ceiling (`check-no-actions.py` checks both). GitHub checks the
+ceiling against every job of the called workflow before running any, skipped
+ones included: a calling job grants the workflow's full set even when the
+inputs skip the jobs that use it (`publish: artifact` skips the Pages jobs).
 
 **What each job runs, and with what.**
 
@@ -80,7 +83,8 @@ inherit the ceiling (`check-no-actions.py` checks both).
 | | `deploy` | `pages: write`, `id-token: write` | GitHub's `deploy-pages`, nothing else |
 | | `cleanup` | `actions: write` | inline `gh api` deleting the site data artifacts this run replaced |
 | `secret-scan.yml` | `secret-scan` | `contents: read` | TruffleHog (scanner image), `lib/trufflehog` |
-| `manage-artifacts.yml` | `manage-artifacts` | `actions: write` | inline `gh api`; no checkout |
+| `manage-artifacts.yml` | `manage-artifacts` (validation, LIST, GET) | `actions: read` | inline `gh api`, `unzip`/`tar` on the artifact GET previews; no checkout |
+| | `delete-artifacts` (DELETE) | `actions: write` | inline `gh api`; no checkout |
 | | `delete-scan-fetch` / `-edit` / `-replace` | `actions: read` / none / `actions: write` | download; `delete_scan.java` from the pinned commit; inline `gh api` |
 | `clean-artifacts.yml` | `clean-artifacts` | `actions: write` | inline `gh api`; no checkout |
 
@@ -92,6 +96,21 @@ toolkit script (`baseline`, read-only) runs it from the pinned commit. The
 `test-reports.yml` rather than shared through a nested reusable workflow,
 whose ref resolution GitHub does not document; `check-no-actions.py` fails if
 the copies differ.
+
+**Which artifacts are trusted.** Anyone who can run a workflow in the
+repository, on any branch, or a fork's pull request where fork workflows run,
+can upload an artifact of any name. So the artifacts taken from other runs --
+the Pages site data and the findings baseline -- are only those of earlier
+runs of this repository on its default branch (`head_branch`,
+`repository_id` and `head_repository_id` checked, the current run excluded),
+and the site data is restored only if it holds nothing but `data/`
+(`lib/pages/restore-history.sh`); anything else would be deployed. Hand-overs
+between the jobs of one run are passed by artifact id, so two calls in one run
+cannot take each other's. A baseline should be saved only from push and
+schedule runs: a `pull_request_target` or `workflow_run` run reports the
+default branch while it may carry a fork's code. The cleanup jobs delete only
+site data older than their own run's, so overlapping runs cannot delete each
+other's copy.
 
 **Which code runs.** Every job that runs toolkit code checks it out from
 `job.workflow_repository` at `job.workflow_sha`: the commit the caller pinned

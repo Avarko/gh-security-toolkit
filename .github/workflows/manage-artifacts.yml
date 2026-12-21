@@ -15,6 +15,21 @@ on:
         description: 'Regex pattern to match files for content preview (GET) or type "approve" to confirm deletion (DELETE)'
         required: false
         type: string
+      scan_channel:
+        description: 'Channel name (required for DELETE_SCAN)'
+        required: false
+        type: string
+        default: ''
+      scan_timestamps:
+        description: 'Timestamp(s) to delete (required for DELETE_SCAN): one, a comma-separated list, a range a..b, or *'
+        required: false
+        type: string
+        default: ''
+      confirm_deletion:
+        description: 'Type "DELETE" to confirm deletion (required for DELETE/DELETE_SCAN)'
+        required: false
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       operation:
@@ -59,12 +74,13 @@ permissions: {}
 jobs:
   manage-artifacts:
     runs-on: ubuntu-24.04
-    # GitHub's API only: no checkout, nothing of this toolkit or the caller
-    # runs with actions: write. DELETE_SCAN edits the site data with the
-    # toolkit's code in delete-scan-edit, which has no permission at all.
+    # Validation, LIST and GET: GitHub's API only, no checkout, and read
+    # access only -- GET unpacks archives of any run, a fork's included.
+    # Deleting is delete-artifacts' and DELETE_SCAN's jobs below.
     permissions:
-      actions: write
+      actions: read
     outputs:
+      artifact_id: ${{ steps.validate.outputs.artifact_id }}
       scan_channel: ${{ steps.validate.outputs.scan_channel }}
       scan_timestamps: ${{ steps.validate.outputs.scan_timestamps }}
       delete_mode: ${{ steps.validate.outputs.delete_mode }}
@@ -351,11 +367,44 @@ jobs:
             exit 1
           fi
 
+      - name: Summary
+        if: always()
+        env:
+          INPUT_ARTIFACT_ID: ${{ inputs.artifact_id }}
+          INPUT_OPERATION: ${{ inputs.operation }}
+          INPUT_SCAN_CHANNEL: ${{ inputs.scan_channel }}
+          INPUT_SCAN_TIMESTAMPS: ${{ inputs.scan_timestamps }}
+          STEP_VALIDATE_DELETE_MODE: ${{ steps.validate.outputs.delete_mode }}
+        run: |
+          echo "## Artifact Management Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Operation:** ${INPUT_OPERATION}" >> $GITHUB_STEP_SUMMARY
+
+          if [[ "${INPUT_OPERATION}" == "DELETE_SCAN" ]]; then
+            echo "**Channel:** ${INPUT_SCAN_CHANNEL}" >> $GITHUB_STEP_SUMMARY
+            echo "**Timestamps:** ${INPUT_SCAN_TIMESTAMPS}" >> $GITHUB_STEP_SUMMARY
+            echo "**Delete Mode:** ${STEP_VALIDATE_DELETE_MODE}" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "✅ Scan deletion complete. Changes will take effect on next GitHub Pages rebuild." >> $GITHUB_STEP_SUMMARY
+          elif [[ "${INPUT_OPERATION}" != "LIST" ]]; then
+            echo "**Artifact ID:** ${INPUT_ARTIFACT_ID}" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Repository:** ${GITHUB_REPOSITORY}" >> $GITHUB_STEP_SUMMARY
+          echo "**Triggered by:** @${GITHUB_ACTOR}" >> $GITHUB_STEP_SUMMARY
+
+  delete-artifacts:
+    needs: manage-artifacts
+    if: inputs.operation == 'DELETE'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
       - name: Delete artifact(s)
-        if: inputs.operation == 'DELETE'
         env:
           GH_TOKEN: ${{ github.token }}
-          STEP_VALIDATE_ARTIFACT_ID: ${{ steps.validate.outputs.artifact_id }}
+          STEP_VALIDATE_ARTIFACT_ID: ${{ needs.manage-artifacts.outputs.artifact_id }}
         run: |
           echo "🗑️  Deleting artifact(s) matching: ${STEP_VALIDATE_ARTIFACT_ID}"
           echo "Fetching all artifact IDs from GitHub..."
@@ -414,33 +463,6 @@ jobs:
             echo "---"
           done
 
-      - name: Summary
-        if: always()
-        env:
-          INPUT_ARTIFACT_ID: ${{ inputs.artifact_id }}
-          INPUT_OPERATION: ${{ inputs.operation }}
-          INPUT_SCAN_CHANNEL: ${{ inputs.scan_channel }}
-          INPUT_SCAN_TIMESTAMPS: ${{ inputs.scan_timestamps }}
-          STEP_VALIDATE_DELETE_MODE: ${{ steps.validate.outputs.delete_mode }}
-        run: |
-          echo "## Artifact Management Summary" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Operation:** ${INPUT_OPERATION}" >> $GITHUB_STEP_SUMMARY
-
-          if [[ "${INPUT_OPERATION}" == "DELETE_SCAN" ]]; then
-            echo "**Channel:** ${INPUT_SCAN_CHANNEL}" >> $GITHUB_STEP_SUMMARY
-            echo "**Timestamps:** ${INPUT_SCAN_TIMESTAMPS}" >> $GITHUB_STEP_SUMMARY
-            echo "**Delete Mode:** ${STEP_VALIDATE_DELETE_MODE}" >> $GITHUB_STEP_SUMMARY
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "✅ Scan deletion complete. Changes will take effect on next GitHub Pages rebuild." >> $GITHUB_STEP_SUMMARY
-          elif [[ "${INPUT_OPERATION}" != "LIST" ]]; then
-            echo "**Artifact ID:** ${INPUT_ARTIFACT_ID}" >> $GITHUB_STEP_SUMMARY
-          fi
-
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "**Repository:** ${GITHUB_REPOSITORY}" >> $GITHUB_STEP_SUMMARY
-          echo "**Triggered by:** @${GITHUB_ACTOR}" >> $GITHUB_STEP_SUMMARY
-
   # DELETE_SCAN: the same split as security-scan.yml. The site data is
   # fetched with actions: read, edited by the toolkit's delete_scan.java with
   # no permission (from job.workflow_sha, the commit the caller pinned), and
@@ -451,16 +473,34 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       actions: read
+    outputs:
+      handoff-id: ${{ steps.handoff.outputs.artifact-id }}
     steps:
+      # The same choice as security-scan.yml's history job: an earlier run
+      # of this repository on its default branch.
       - name: Find the newest site data
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+          REPOSITORY_ID: ${{ github.repository_id }}
         run: |
           set -euo pipefail
+          if [ -z "$BRANCH" ]; then
+            BRANCH=$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.default_branch')
+          fi
+          [[ $REPOSITORY_ID =~ ^[0-9]+$ ]] || { echo "::error::github.repository_id is empty"; exit 1; }
           name=__gh_security_toolkit__github_pages_site_data
-          row=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100" \
-            --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | reverse | .[0] // empty | "\(.id) \(.workflow_run.id)"')
+          row=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100" |
+            jq -rs --arg name "$name" --arg branch "$BRANCH" \
+              --argjson repo "$REPOSITORY_ID" --argjson run "$GITHUB_RUN_ID" '
+              [.[].artifacts[]?
+               | select(.name == $name and (.expired | not)
+                   and .workflow_run.head_branch == $branch
+                   and .workflow_run.repository_id == $repo
+                   and .workflow_run.head_repository_id == $repo
+                   and .workflow_run.id != $run)]
+              | sort_by(.created_at) | reverse | .[0] // empty | "\(.id) \(.workflow_run.id)"')
           [ -n "$row" ] || { echo "::error::No site data artifact found. Cannot delete scans from a history that does not exist."; exit 1; }
           read -r id run <<<"$row"
           [[ $id =~ ^[0-9]+$ && $run =~ ^[0-9]+$ ]] || { echo "::error::unexpected artifact '$row'"; exit 1; }
@@ -475,9 +515,10 @@ jobs:
           path: ${{ runner.temp }}/history
 
       - name: Hand it to the edit job
+        id: handoff
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: __gh_security_toolkit__previous_site_data
+          name: __gh_security_toolkit__previous_site_data-delete-scan-${{ github.run_attempt }}
           path: ${{ runner.temp }}/history
           retention-days: 1
           if-no-files-found: error
@@ -500,7 +541,7 @@ jobs:
       - name: Download the site data
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: __gh_security_toolkit__previous_site_data
+          artifact-ids: ${{ needs.delete-scan-fetch.outputs.handoff-id }}
           path: ${{ runner.temp }}/history
 
       - name: Delete scans from history
@@ -546,8 +587,13 @@ jobs:
           set -euo pipefail
           [[ $KEEP =~ ^[0-9]+$ ]] || { echo "::error::no artifact id of the updated site data"; exit 1; }
           name=__gh_security_toolkit__github_pages_site_data
-          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100" \
-            --jq ".artifacts[] | select(.id != ${KEEP}) | .id" |
+          # Only copies older than the edited one.
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100" |
+            jq -rs --argjson keep "$KEEP" '
+              [.[].artifacts[]?] as $all
+              | ($all | map(select(.id == $keep)) | .[0].created_at) as $mine
+              | if $mine == null then empty
+                else $all[] | select(.id != $keep and .created_at < $mine) | .id end' |
           while read -r id; do
             [[ $id =~ ^[0-9]+$ ]] || continue
             gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}" \
