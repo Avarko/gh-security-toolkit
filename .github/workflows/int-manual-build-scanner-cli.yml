@@ -559,7 +559,7 @@ jobs:
       # components" in AGENTS.md. 1.190.0 (2026-12-17) over 1.185.0: it
       # allows opentelemetry-api 1.45.x, which fixes two mediums
       # (CVE-2026-114603, CVE-2026-126360). It still pins mcp==1.29.0 (one
-      # high, five mediums, in .trivyignore; only `semgrep mcp` uses it) and
+      # high, four mediums, in .trivyignore; only `semgrep mcp` uses it) and
       # wcmatch~=8.3 (one medium), so no newer Semgrep fixes those.
       - name: Install Semgrep
         id: semgrep
