@@ -517,7 +517,8 @@ hook_pre_commit() {
 	cd "$top" || die "cannot enter $top"
 	strict=${SCANX_HOOK_STRICT:-0}
 	# No update check of scanx itself before a commit: that is a git fetch.
-	# The image is still checked once a day, by the Makefile.
+	# The image is the clone's image.ref digest, pulled by the Makefile only
+	# when it is missing.
 	if [ "${SCANX_OFFLINE:-0}" = "1" ]; then
 		GHST_OFFLINE=1
 		export GHST_OFFLINE

@@ -222,8 +222,8 @@ secret:
   `security-scan.yml` does not run TruffleHog. `SCANX_HOOK_STRICT=1` makes the hook block instead.
 - **Speed:** about 2 seconds per commit on a GitHub runner, 4-6 on a laptop
   with Docker in a VM, mostly TruffleHog starting up. The
-  hook does not update scanx first; the image is checked once a day, and not
-  at all with `SCANX_OFFLINE=1`. A commit with nothing to scan (a reword, a
+  hook does not update scanx first; the image is the clone's `image.ref`
+  digest, pulled only if it is missing, and not at all with `SCANX_OFFLINE=1`. A commit with nothing to scan (a reword, a
   deletion) passes without starting a container.
 - **macOS Git GUIs** start hooks without your shell's environment: the hook
   adds Homebrew's paths and uses `gmake` when `make` is Apple's 3.81.
@@ -468,7 +468,7 @@ old data.
 | Artefact | Where it lives | How it refreshes | If it cannot |
 | --- | --- | --- | --- |
 | `Makefile.scanners` | `.gh-security-toolkit/` in your repository | Compared against the published file once a day during a scan. When a newer one exists, the next scan re-fetches it through your own include rule and Make restarts with it. | Scan refuses once nothing has confirmed it for `__GHST_MAX_STALE_DAYS` (14), unless the host has no `cmp` or no `curl` and so could never have compared them. |
-| Scanner image | Docker | Under scanx: the digest in the clone's `image.ref`, pulled once when it is not there; the image it replaces is removed if nothing else tags it. An image named by tag: `docker pull` when the last confirmed check is more than `__GHST_IMAGE_MAX_AGE_DAYS` (1) old (with `__GHST_IMAGE_MAX_AGE_MINUTES` set, as scanx does, that many minutes), or the last attempt found the registry unreachable more than `__GHST_IMAGE_UNREACHABLE_RETRY_MINUTES` (60) ago, so an offline machine waits on one registry timeout an hour. The image it replaces is removed if nothing else tags it. | Scan refuses once nothing has confirmed it for `__GHST_MAX_STALE_DAYS` (14). |
+| Scanner image | Docker | Under scanx: the digest in the clone's `image.ref`, pulled once when it is not there; when `image.ref` changes, the image it named before is removed unless something tags it or another scanx clone still uses it. CI removes nothing. An image named by tag: `docker pull` when the last confirmed check is more than `__GHST_IMAGE_MAX_AGE_DAYS` (1) old (with `__GHST_IMAGE_MAX_AGE_MINUTES` set, as scanx does, that many minutes), or the last attempt found the registry unreachable more than `__GHST_IMAGE_UNREACHABLE_RETRY_MINUTES` (60) ago, so an offline machine waits on one registry timeout an hour. The image it replaces is removed if nothing else tags it. | Scan refuses once nothing has confirmed it for `__GHST_MAX_STALE_DAYS` (14). |
 | Trivy databases | `~/.cache/gh-security-toolkit/trivy-db` | The helper updates them incrementally, applying deltas rather than re-downloading: when they are a day old, and once after each daily publication (04:00 UTC). A failed check after the publication does not stop a scan, and is retried an hour later. Two scans at once share one update; the second waits for it. | Scan refuses at `__GHST_DB_MAX_AGE_DAYS` (14). |
 | Containers | Docker | Nothing to refresh: every run is `--rm`, so none are kept. | — |
 | Semgrep | Inside the scanner image | With the image. Its version and every Python package under it are pinned by hash in `cli/semgrep/requirements.txt`, matched by CI's `pip install semgrep==`. | As the scanner image. |

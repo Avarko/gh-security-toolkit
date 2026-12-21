@@ -23,9 +23,11 @@ ifneq ($(SCANX_HOME),)
 __GHST_VERSION ?= scanx
 ifeq ($(origin __GHST_IMAGE)$(origin __GHST_IMAGE_TAG),undefinedundefined)
 __GHST_IMAGE_TAG ?= image.ref
-__GHST_SCANX_IMAGE := $(shell grep -v -E '^[[:space:]]*(\#|$$)' "$(SCANX_HOME)/image.ref" 2>/dev/null | head -n 1 | tr -d '[:space:]')
-ifeq ($(shell printf '%s\n' '$(__GHST_SCANX_IMAGE)' | grep -Ex 'ghcr\.io/avarko/gh-security-toolkit@sha256:[0-9a-f]{64}'),)
-$(error $(SCANX_HOME)/image.ref does not name the scanner image by digest: '$(__GHST_SCANX_IMAGE)'. Run: scanx update)
+# Checked in the same shell that reads it: what the file holds is never pasted
+# into a command, so a malformed image.ref cannot run anything.
+__GHST_SCANX_IMAGE := $(shell grep -v -E '^[[:space:]]*(\#|$$)' "$(SCANX_HOME)/image.ref" 2>/dev/null | head -n 1 | tr -d '[:space:]' | grep -Ex 'ghcr\.io/avarko/gh-security-toolkit@sha256:[0-9a-f]{64}')
+ifeq ($(__GHST_SCANX_IMAGE),)
+$(error $(SCANX_HOME)/image.ref does not name the scanner image by digest. Run: scanx update)
 endif
 __GHST_IMAGE := $(__GHST_SCANX_IMAGE)
 else ifneq ($(origin __GHST_IMAGE),undefined)
@@ -349,14 +351,34 @@ __GHST_IMAGE_CONFIRMED := $(HOME)/.cache/gh-security-toolkit/.image-confirmed-$(
 # registry about: it is pulled once, when it is not there, and is otherwise
 # current by definition. Its freshness is that of whatever named it (for scanx
 # the clone, which the Makefile half of the floor holds to account). This file
-# remembers the last one pulled, so that the one a release replaces can be
+# remembers the last one used, so that the one a release replaces can be
 # removed, as a moved tag's old image is, unless something tags it. Docker's
 # containerd store lists an image pulled by digest under its digest reference
 # in RepoTags too, so only a name without @ counts as a tag. One record per
-# scanx clone, so that two clones on different releases (a worktree on a
-# release branch) do not remove each other's image; outside scanx nothing is
-# removed, since jobs on a shared self-hosted runner may pin different ones.
+# scanx clone, and an image another record still names is kept, so that two
+# clones on different releases (a worktree on a release branch) do not remove
+# each other's image.
+#
+# Only scanx's own image.ref mode removes anything. CI runs this file with
+# SCANX_HOME set too (lib/scan/scan.sh), but with its own tag and GHST_RELEASE,
+# and jobs on a shared self-hosted runner may pin different releases: there,
+# and for an image named by hand, nothing is removed.
 __GHST_IMAGE_PINNED := $(HOME)/.cache/gh-security-toolkit/.image-pinned-$(subst /,_,$(__GHST_IMAGE_TAG))$(if $(SCANX_HOME),-$(subst /,_,$(SCANX_HOME)))
+__GHST_IMAGE_PIN_REMOVES = $(if $(and $(SCANX_HOME),$(filter image.ref,$(__GHST_IMAGE_TAG))),$(if $(GHST_RELEASE),,1))
+
+# A shell command: true when a pinned record other than this run's names the
+# image $$1 (a reference or an id), so removing it would take it from under
+# another scanx clone.
+__GHST_IMAGE_PINNED_ELSEWHERE = __ghst_pinned_elsewhere() { \
+		__ghst_id=$$($(__GHST_DOCKER_CMD) image inspect "$$1" --format '{{.ID}}' 2>/dev/null) || return 1; \
+		for __ghst_f in "$(dir $(__GHST_IMAGE_PINNED))".image-pinned-*; do \
+			[ -f "$$__ghst_f" ] && [ "$$__ghst_f" != "$(__GHST_IMAGE_PINNED)" ] || continue; \
+			__ghst_ref=$$(head -n 1 "$$__ghst_f"); \
+			case "$$__ghst_ref" in *@sha256:*) ;; *) continue ;; esac; \
+			[ "$$($(__GHST_DOCKER_CMD) image inspect "$$__ghst_ref" --format '{{.ID}}' 2>/dev/null)" = "$$__ghst_id" ] && return 0; \
+		done; \
+		return 1; \
+	}
 
 # What the banner and the Semgrep target need to know about the image, taken
 # with one `docker image inspect` per run and kept in a file for the rest of
@@ -405,19 +427,21 @@ __ghst-image-ensure:
 				echo "❌ $(__GHST_IMAGE) is not available locally and could not be pulled." >&2; \
 				exit 1; \
 			fi; \
-			prev=$$(cat "$(__GHST_IMAGE_PINNED)" 2>/dev/null || true); \
-			[ -n "$(SCANX_HOME)" ] || prev=""; \
-			case "$$prev" in *@sha256:*) \
-				if [ "$$prev" != '$(__GHST_IMAGE)' ] \
-					&& tags=$$($(__GHST_DOCKER_CMD) image inspect "$$prev" --format '{{join .RepoTags " "}}' 2>/dev/null); then \
-					tagged=""; \
-					for t in $$tags; do case "$$t" in *@*) ;; *) tagged=1 ;; esac; done; \
-					if [ -z "$$tagged" ] && $(__GHST_DOCKER_CMD) rmi "$$prev" >/dev/null 2>&1; then \
-						echo "🧹 Removed the image this one replaced." >&2; \
-					fi; \
-				fi ;; \
-			esac; \
 		fi; \
+		prev=$$(cat "$(__GHST_IMAGE_PINNED)" 2>/dev/null || true); \
+		[ -n "$(__GHST_IMAGE_PIN_REMOVES)" ] || prev=""; \
+		$(__GHST_IMAGE_PINNED_ELSEWHERE); \
+		case "$$prev" in *@sha256:*) \
+			if [ "$$prev" != '$(__GHST_IMAGE)' ] \
+				&& tags=$$($(__GHST_DOCKER_CMD) image inspect "$$prev" --format '{{join .RepoTags " "}}' 2>/dev/null) \
+				&& ! __ghst_pinned_elsewhere "$$prev"; then \
+				tagged=""; \
+				for t in $$tags; do case "$$t" in *@*) ;; *) tagged=1 ;; esac; done; \
+				if [ -z "$$tagged" ] && $(__GHST_DOCKER_CMD) rmi "$$prev" >/dev/null 2>&1; then \
+					echo "🧹 Removed the image this one replaced." >&2; \
+				fi; \
+			fi ;; \
+		esac; \
 		printf '%s\n' '$(__GHST_IMAGE)' > "$(__GHST_IMAGE_PINNED)"; \
 		touch "$(__GHST_IMAGE_CONFIRMED)"; \
 		echo current > "$(__GHST_IMAGE_STAMP)"; \
@@ -446,7 +470,9 @@ __ghst-image-ensure:
 		esac; \
 		after=$$($(__GHST_IMAGE_RECORD) && cut -d'|' -f1 "$(__GHST_IMAGE_INFO)" || true); \
 		if [ -n "$$before" ] && [ -n "$$after" ] && [ "$$before" != "$$after" ]; then \
-			if [ "$$($(__GHST_DOCKER_CMD) image inspect "$$before" --format '{{len .RepoTags}}' 2>/dev/null || echo 1)" = "0" ]; then \
+			$(__GHST_IMAGE_PINNED_ELSEWHERE); \
+			if [ "$$($(__GHST_DOCKER_CMD) image inspect "$$before" --format '{{len .RepoTags}}' 2>/dev/null || echo 1)" = "0" ] \
+				&& ! __ghst_pinned_elsewhere "$$before"; then \
 				$(__GHST_DOCKER_CMD) rmi "$$before" >/dev/null 2>&1 \
 					&& echo "🧹 Removed the image this one replaced." >&2 \
 					|| true; \
