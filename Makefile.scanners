@@ -370,8 +370,13 @@ __GHST_IMAGE_PIN_REMOVES = $(if $(and $(SCANX_HOME),$(filter image.ref,$(__GHST_
 # image $$1 (a reference or an id), so removing it would take it from under
 # another scanx clone. Records are written only in scanx's image.ref mode,
 # with the clone's path on their second line; a record whose clone has gone
-# (no image.ref there) no longer keeps anything. The directory is the stamp's:
-# the record's own name holds the clone's path, which may contain spaces.
+# (no image.ref there) no longer keeps anything. A one-line record, from a
+# scanx before this or a clone still on one, has no path and always counts:
+# keeping an image too long costs disk, removing one in use costs a pull. The
+# path is written from the environment (scanx exports SCANX_HOME, and make
+# puts command-line variables there), so no quote in it reaches the shell
+# as syntax. The directory is the stamp's: the record's own name holds the
+# clone's path, which may contain spaces.
 __GHST_IMAGE_PINNED_ELSEWHERE = __ghst_pinned_elsewhere() { \
 		__ghst_id=$$($(__GHST_DOCKER_CMD) image inspect "$$1" --format '{{.ID}}' 2>/dev/null) || return 1; \
 		for __ghst_f in "$(dir $(__GHST_IMAGE_STAMP))".image-pinned-*; do \
@@ -447,7 +452,7 @@ __ghst-image-ensure:
 				fi; \
 			fi ;; \
 		esac; \
-		[ -z "$(__GHST_IMAGE_PIN_REMOVES)" ] || printf '%s\n%s\n' '$(__GHST_IMAGE)' '$(SCANX_HOME)' > "$(__GHST_IMAGE_PINNED)"; \
+		[ -z "$(__GHST_IMAGE_PIN_REMOVES)" ] || printf '%s\n%s\n' '$(__GHST_IMAGE)' "$$SCANX_HOME" > "$(__GHST_IMAGE_PINNED)"; \
 		touch "$(__GHST_IMAGE_CONFIRMED)"; \
 		echo current > "$(__GHST_IMAGE_STAMP)"; \
 		exit 0 ;; \
