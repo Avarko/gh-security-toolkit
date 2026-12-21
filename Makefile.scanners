@@ -368,12 +368,17 @@ __GHST_IMAGE_PIN_REMOVES = $(if $(and $(SCANX_HOME),$(filter image.ref,$(__GHST_
 
 # A shell command: true when a pinned record other than this run's names the
 # image $$1 (a reference or an id), so removing it would take it from under
-# another scanx clone.
+# another scanx clone. Records are written only in scanx's image.ref mode,
+# with the clone's path on their second line; a record whose clone has gone
+# (no image.ref there) no longer keeps anything. The directory is the stamp's:
+# the record's own name holds the clone's path, which may contain spaces.
 __GHST_IMAGE_PINNED_ELSEWHERE = __ghst_pinned_elsewhere() { \
 		__ghst_id=$$($(__GHST_DOCKER_CMD) image inspect "$$1" --format '{{.ID}}' 2>/dev/null) || return 1; \
-		for __ghst_f in "$(dir $(__GHST_IMAGE_PINNED))".image-pinned-*; do \
+		for __ghst_f in "$(dir $(__GHST_IMAGE_STAMP))".image-pinned-*; do \
 			[ -f "$$__ghst_f" ] && [ "$$__ghst_f" != "$(__GHST_IMAGE_PINNED)" ] || continue; \
 			__ghst_ref=$$(head -n 1 "$$__ghst_f"); \
+			__ghst_home=$$(sed -n 2p "$$__ghst_f"); \
+			[ -z "$$__ghst_home" ] || [ -f "$$__ghst_home/image.ref" ] || continue; \
 			case "$$__ghst_ref" in *@sha256:*) ;; *) continue ;; esac; \
 			[ "$$($(__GHST_DOCKER_CMD) image inspect "$$__ghst_ref" --format '{{.ID}}' 2>/dev/null)" = "$$__ghst_id" ] && return 0; \
 		done; \
@@ -428,7 +433,7 @@ __ghst-image-ensure:
 				exit 1; \
 			fi; \
 		fi; \
-		prev=$$(cat "$(__GHST_IMAGE_PINNED)" 2>/dev/null || true); \
+		prev=$$(head -n 1 "$(__GHST_IMAGE_PINNED)" 2>/dev/null || true); \
 		[ -n "$(__GHST_IMAGE_PIN_REMOVES)" ] || prev=""; \
 		$(__GHST_IMAGE_PINNED_ELSEWHERE); \
 		case "$$prev" in *@sha256:*) \
@@ -442,7 +447,7 @@ __ghst-image-ensure:
 				fi; \
 			fi ;; \
 		esac; \
-		printf '%s\n' '$(__GHST_IMAGE)' > "$(__GHST_IMAGE_PINNED)"; \
+		[ -z "$(__GHST_IMAGE_PIN_REMOVES)" ] || printf '%s\n%s\n' '$(__GHST_IMAGE)' '$(SCANX_HOME)' > "$(__GHST_IMAGE_PINNED)"; \
 		touch "$(__GHST_IMAGE_CONFIRMED)"; \
 		echo current > "$(__GHST_IMAGE_STAMP)"; \
 		exit 0 ;; \
