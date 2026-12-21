@@ -19,8 +19,7 @@ on:
         required: false
         default: 3
 
-permissions:
-  actions: write  # Required to delete artifacts
+permissions: {}
 
 # Prevent concurrent cleanup runs to avoid race conditions with security-scan workflow
 concurrency:
@@ -30,6 +29,9 @@ concurrency:
 jobs:
   clean-artifacts:
     runs-on: ubuntu-24.04
+    # GitHub's API only; nothing of the caller or this toolkit is checked out.
+    permissions:
+      actions: write
     steps:
       - name: Setup cleanup script
         run: |

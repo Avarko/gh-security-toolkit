@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Fail if the three copies of the Semgrep configuration disagree.
+"""Fail if the copies of the Semgrep configuration disagree.
 
-Semgrep is configured in three places that cannot share a variable. The
-Makefile is fetched on its own by curl and never sees the repository;
-actions/scanner/semgrep declares its default in YAML; and the client config
-reader has a third copy in shell. Nothing was keeping them in step, and they
+Semgrep is configured in two places that cannot share a variable. The
+Makefile is fetched on its own by curl and never sees the repository, and the
+client config reader (lib/security-scan/read-client-config.sh) has a second
+copy in shell. Before v3 a Semgrep action declared a third in YAML. Nothing was keeping them in step, and they
 had already drifted: the Makefile ran eight rulesets, the other two ran six,
 so a developer's local scan and the same commit's CI scan checked different
 rules and neither said so.
@@ -19,7 +19,7 @@ each other and reports what differs, which is all a build needs to refuse.
 
 The scanner image now carries Semgrep itself, installed from
 cli/semgrep/requirements.txt, so the version is compared across that file, the
-requirements.in it is generated from, and the action. The image's Python is
+requirements.in it is generated from. The image's Python is
 named in three places as well -- the package in cli/apko.yaml, the interpreter
 the build workflow installs wheels for and writes into the #! lines, and the
 one the lock is resolved for -- and wheels built for one Python do not load in
@@ -32,8 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 MAKEFILE = ROOT / "Makefile.scanners"
-ACTION = ROOT / "actions" / "scanner" / "semgrep" / "action.yml"
-CLIENT = ROOT / "actions" / "security-scan" / "scripts" / "read-client-config.sh"
+CLIENT = ROOT / "lib" / "security-scan" / "read-client-config.sh"
 LOCK = ROOT / "cli" / "semgrep" / "requirements.txt"
 LOCK_IN = ROOT / "cli" / "semgrep" / "requirements.in"
 APKO = ROOT / "cli" / "apko.yaml"
@@ -69,9 +68,6 @@ def main():
         "Makefile.scanners": rulesets(
             find(MAKEFILE, r"^SEMGREP_CONFIGS \?= (.+)$", "SEMGREP_CONFIGS assignment")
         ),
-        "actions/scanner/semgrep/action.yml": rulesets(
-            find(ACTION, r'^    default: "(p/.+)"$', "semgrep_configs default")
-        ),
         "read-client-config.sh": rulesets(
             find(CLIENT, r'^SEMGREP_CONFIGS="(p/.+)"$', "SEMGREP_CONFIGS assignment")
         ),
@@ -83,9 +79,6 @@ def main():
         ),
         "cli/semgrep/requirements.in": find(
             LOCK_IN, r"^semgrep==(\S+)$", "semgrep== line"
-        ),
-        "actions/scanner/semgrep/action.yml": find(
-            ACTION, r"semgrep==(\S+)$", "pinned pip install"
         ),
     }
 

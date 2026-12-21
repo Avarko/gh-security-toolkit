@@ -1,12 +1,13 @@
-# Publishes a release of the toolkit's actions: the commit on main whose
-# actions/scan/image.ref names the scanner image that was tested by hand.
+# Publishes a release of the toolkit's reusable workflows: the commit on main
+# whose image.ref names the scanner image that was tested by hand.
 #
-# What callers pin to:
-#   the commit  what SECURITY.md recommends, with "# v2.x.y" after it, which
+# What callers pin to (`uses: Avarko/gh-security-toolkit/.github/workflows/
+# <workflow>.yml@...`):
+#   the commit  what SECURITY.md recommends, with "# v3.x.y" after it, which
 #               Dependabot keeps current
-#   v2.x.y      a new tag on that commit and on the image in GHCR, immutable
+#   v3.x.y      a new tag on that commit and on the image in GHCR, immutable
 #               (the "Protect release tags" ruleset, and immutable releases)
-#   v2          the major tag. This workflow does not move it: GitHub accepts
+#   v3          the major tag. This workflow does not move it: GitHub accepts
 #               no workflow token as a bypass of the ruleset that protects it,
 #               so it prints the command for a repository admin to run
 #
@@ -14,17 +15,16 @@
 # carrying a tag other than sha-<commit> and would otherwise delete a
 # released image once newer builds pushed it out of the newest five.
 #
-# Before running this: the release pull request that sets image.ref and the
-# internal action references has been merged, and the image has been tried
-# with scanx and with this action. The job waits for approval in the
+# Before running this: the release pull request that sets image.ref has been
+# merged, and the image has been tried with scanx and with the workflows. The job waits for approval in the
 # "release" environment.
-name: "[Internal] Release actions"
+name: "[Internal] Release workflows"
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, e.g. 2.0.0 (v2 is then moved by hand)"
+        description: "Version to release, e.g. 3.0.0 (v3 is then moved by hand)"
         required: true
 
 concurrency:
@@ -34,18 +34,25 @@ concurrency:
 permissions: {}
 
 jobs:
-  # The action, on this very commit, against a project with known findings,
-  # on both architectures. Whatever the release pull request ran, main may
-  # have moved since.
+  # The workflows, on this very commit, against a project with known
+  # findings, on both architectures. Whatever the release pull request ran,
+  # main may have moved since.
   test:
     if: github.repository == 'Avarko/gh-security-toolkit' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
-    uses: ./.github/workflows/test-scan-action.yml
+      actions: read
+    uses: ./.github/workflows/test-workflows.yml
+
+  test-findings:
+    if: github.repository == 'Avarko/gh-security-toolkit' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test-findings.yml
 
   release:
     name: Release v${{ inputs.version }}
-    needs: [test]
+    needs: [test, test-findings]
     runs-on: ubuntu-24.04
     # Required reviewers and the main branch only, set in the repository's
     # settings: anyone who can dispatch a workflow can start this one.
@@ -68,8 +75,8 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          if ! [[ $VERSION =~ ^2\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::'$VERSION' is not a 2.x.y version. A new major is a decision of its own: see SECURITY.md, Releasing."
+          if ! [[ $VERSION =~ ^3\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::'$VERSION' is not a 3.x.y version. A new major is a decision of its own: see SECURITY.md, Releasing."
             exit 1
           fi
           tag="v$VERSION"
@@ -86,7 +93,7 @@ jobs:
           # The major tag only ever moves forward. A new version must be the
           # newest; a resumed one whose successor has been released since is
           # completed without touching it.
-          newest=$(git tag -l 'v2.*.*' | sort -V | tail -n 1)
+          newest=$(git tag -l 'v3.*.*' | sort -V | tail -n 1)
           move_major=true
           if [ -n "$newest" ] && [ "$newest" != "$tag" ] \
              && [ "$(printf '%s\n%s\n' "$newest" "$tag" | sort -V | tail -n 1)" != "$tag" ]; then
@@ -104,20 +111,18 @@ jobs:
             echo "major=v${VERSION%%.*}"
           } >> "$GITHUB_OUTPUT"
 
-      # The actions security-scan and the others call by SHA are the base
-      # commit's copies. They must be this release's actions, calling no
-      # sibling of their own, or a caller pinning this release would run
-      # something else underneath it.
-      - name: Check the internal action references
-        run: python3 scripts/check-internal-action-refs.py --release
+      # No composite action, no workflow calling the toolkit by name: what a
+      # caller pins is all that runs (SECURITY.md, Trust model).
+      - name: Check there is nothing to call but the workflows
+        run: python3 scripts/check-no-actions.py
 
       - name: Read the pinned image
         id: image
         run: |
           set -euo pipefail
-          image=$(grep -v -E '^[[:space:]]*(#|$)' actions/scan/image.ref | head -n 1 | tr -d '[:space:]')
+          image=$(grep -v -E '^[[:space:]]*(#|$)' image.ref | head -n 1 | tr -d '[:space:]')
           if ! [[ $image =~ ^ghcr\.io/avarko/gh-security-toolkit@sha256:[0-9a-f]{64}$ ]]; then
-            echo "::error::actions/scan/image.ref does not name the scanner image by digest: '$image'"
+            echo "::error::image.ref does not name the scanner image by digest: '$image'"
             exit 1
           fi
           echo "ref=$image" >> "$GITHUB_OUTPUT"
@@ -250,11 +255,15 @@ jobs:
           set -euo pipefail
           {
             commit=$(git rev-parse HEAD)
-            echo "Pin it by commit, with the version after it for Dependabot:"
+            echo "Call the workflows as jobs of their own, pinned by commit, with the version after it for Dependabot:"
             echo
             echo '```yaml'
-            echo "uses: Avarko/gh-security-toolkit/actions/scan@${commit}  # ${TAG}"
+            for w in scan security-scan test-reports secret-scan; do
+              echo "uses: Avarko/gh-security-toolkit/.github/workflows/${w}.yml@${commit}  # ${TAG}"
+            done
             echo '```'
+            echo
+            echo "Give each calling job a \`permissions:\` ceiling and no \`secrets: inherit\` (README, Usage)."
             echo
             if [ "$MOVE_MAJOR" = true ]; then
               echo "\`${MAJOR}\` is moved to this release by hand, after it is published."

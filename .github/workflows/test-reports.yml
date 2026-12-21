@@ -1,0 +1,283 @@
+name: "gh-security-toolkit: test reports"
+
+# Publishes JaCoCo coverage and Surefire test reports to the repository's
+# private GitHub Pages dashboard, next to the security scans
+# (security-scan.yml), in the same site.
+#
+#   test-reports:
+#     needs: test
+#     uses: Avarko/gh-security-toolkit/.github/workflows/test-reports.yml@<commit>  # v3.x.y
+#     permissions:
+#       contents: read
+#       actions: write      # history (read) and cleanup of old site data
+#       pages: write        # deploy only
+#       id-token: write     # deploy only (actions/deploy-pages)
+#     with:
+#       channel: master
+#       reports-artifact: test-reports
+#       jacoco-path: target/site/jacoco
+#       surefire-path: target/reports
+#
+# The jobs and what each may do are those of security-scan.yml, whose
+# history, deploy and cleanup jobs this file repeats word for word
+# (scripts/check-workflows.py checks that they stay the same): the toolkit's
+# code runs only in build, with contents: read, from job.workflow_sha.
+
+on:
+  workflow_call:
+    inputs:
+      channel:
+        description: "Report stream name (letters, digits, - and _; at most 35; starting and ending with a letter or digit)."
+        type: string
+        required: true
+      reports-artifact:
+        description: "Name of an artifact of this run holding the reports, laid out as in the build (the paths below are inside it)."
+        type: string
+        required: true
+      jacoco-path:
+        description: "JaCoCo HTML report directory inside the artifact (for example target/site/jacoco). Empty: none."
+        type: string
+        required: false
+        default: ""
+      surefire-path:
+        description: "Surefire HTML report directory inside the artifact. Empty: none."
+        type: string
+        required: false
+        default: ""
+      custom-index-html:
+        description: "Optional landing page inside the artifact, instead of the generated one."
+        type: string
+        required: false
+        default: ""
+      publish:
+        description: "'pages': publish to GitHub Pages. 'artifact': only upload the prepared reports as test-reports-<channel>."
+        type: string
+        required: false
+        default: "pages"
+    outputs:
+      page-url:
+        description: "URL of the deployed dashboard (publish: pages)."
+        value: ${{ jobs.deploy.outputs.page-url }}
+
+permissions: {}
+
+jobs:
+  history:
+    name: Previous site data
+    if: inputs.publish == 'pages'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      pages: read
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+    steps:
+      - name: Refuse a public Pages site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          public=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq '.public' 2>/dev/null || echo unknown)
+          case "$public" in
+            true)
+              echo "::error::GitHub Pages of ${GITHUB_REPOSITORY} is public. Scan results must not be published there: make it private (Settings, Pages) or use publish: artifact."
+              exit 1 ;;
+            false) echo "GitHub Pages is private" ;;
+            *) echo "::warning::Could not read the Pages visibility (Pages not enabled yet?). Check after the first deployment that it is private." ;;
+          esac
+
+      - name: Find the newest site data
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          name=__gh_security_toolkit__github_pages_site_data
+          row=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100" \
+            --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | reverse | .[0] // empty | "\(.id) \(.workflow_run.id)"')
+          if [ -z "$row" ]; then
+            echo "No previous site data: this run starts the history"
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          read -r id run <<<"$row"
+          [[ $id =~ ^[0-9]+$ && $run =~ ^[0-9]+$ ]] || { echo "::error::unexpected artifact '$row'"; exit 1; }
+          { echo "found=true"; echo "id=$id"; echo "run=$run"; } >> "$GITHUB_OUTPUT"
+
+      - name: Download it
+        if: steps.find.outputs.found == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          artifact-ids: ${{ steps.find.outputs.id }}
+          run-id: ${{ steps.find.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/history
+
+      - name: Hand it to the build job
+        if: steps.find.outputs.found == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: __gh_security_toolkit__previous_site_data
+          overwrite: true
+          path: ${{ runner.temp }}/history
+          retention-days: 1
+          if-no-files-found: error
+
+  build:
+    name: Prepare and build
+    needs: history
+    if: ${{ !cancelled() && (needs.history.result == 'success' || needs.history.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      site-data-id: ${{ steps.site_data.outputs.artifact-id }}
+    steps:
+      - name: Check the inputs
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          [[ $CHANNEL =~ ^[A-Za-z0-9]([A-Za-z0-9_-]{0,33}[A-Za-z0-9])?$ ]] || { echo "::error::channel '$CHANNEL': letters, digits, - and _, at most 35, starting and ending with a letter or digit"; exit 1; }
+          case "$PUBLISH" in pages|artifact) ;; *) echo "::error::publish must be pages or artifact, not '$PUBLISH'"; exit 1 ;; esac
+
+      - name: Check out this toolkit at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: _toolkit
+          persist-credentials: false
+
+      - name: Download the reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: ${{ inputs.reports-artifact }}
+          path: reports
+
+      - name: Check which reports exist
+        id: check
+        working-directory: reports
+        env:
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+          INPUT_JACOCO_REPORT_PATH: ${{ inputs.jacoco-path }}
+          INPUT_SUREFIRE_REPORT_PATH: ${{ inputs.surefire-path }}
+        run: '"$TOOLKIT/lib/test-reports/check-reports.sh"'
+
+      - name: Prepare the reports
+        working-directory: reports
+        env:
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+          INPUT_OUTPUT_DIR: ${{ runner.temp }}/results
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_TYPE: test-report
+          INPUT_JACOCO_REPORT_PATH: ${{ inputs.jacoco-path }}
+          INPUT_SUREFIRE_REPORT_PATH: ${{ inputs.surefire-path }}
+          INPUT_HAS_JACOCO: ${{ steps.check.outputs.has_jacoco }}
+          INPUT_HAS_SUREFIRE: ${{ steps.check.outputs.has_surefire }}
+          INPUT_CUSTOM_INDEX: ${{ inputs.custom-index-html }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$INPUT_OUTPUT_DIR"
+          INPUT_OUTPUT_FILE="$INPUT_OUTPUT_DIR/scan-context.json" "$TOOLKIT/lib/security-scan/create-scan-context.sh"
+          "$TOOLKIT/lib/test-reports/copy-reports.sh"
+          "$TOOLKIT/lib/test-reports/create-landing-page.sh"
+          {
+            echo "## Test reports"
+            if [ "$INPUT_HAS_JACOCO" = true ]; then echo "- JaCoCo coverage"; fi
+            if [ "$INPUT_HAS_SUREFIRE" = true ]; then echo "- Surefire tests"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the prepared reports
+        if: inputs.publish == 'artifact'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: test-reports-${{ inputs.channel }}
+          path: ${{ runner.temp }}/results
+          if-no-files-found: error
+
+      - name: Download the previous site data
+        if: inputs.publish == 'pages' && needs.history.outputs.found == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: __gh_security_toolkit__previous_site_data
+          path: ${{ runner.temp }}/history
+
+      - name: Set up Node.js
+        if: inputs.publish == 'pages'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: '>=26.15.1'
+
+      - name: Build the site
+        if: inputs.publish == 'pages'
+        env:
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+          OUTDIR: ${{ runner.temp }}/results
+          HISTORY: ${{ runner.temp }}/history
+          WORK: ${{ runner.temp }}/pages
+        run: '"$TOOLKIT/lib/pages/build-site.sh" "$OUTDIR" "$HISTORY" "$WORK"'
+
+      - name: Upload the site data for the next run
+        id: site_data
+        if: inputs.publish == 'pages'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: __gh_security_toolkit__github_pages_site_data
+          overwrite: true
+          path: ${{ runner.temp }}/pages/site-data/scan-history.tar.gz
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Upload the site
+        if: inputs.publish == 'pages'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: ${{ runner.temp }}/pages/site
+          name: __gh_security_toolkit__github_pages_deployment
+          retention-days: 1
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: inputs.publish == 'pages'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page-url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
+        with:
+          artifact_name: __gh_security_toolkit__github_pages_deployment
+
+  cleanup:
+    name: Remove older site data
+    needs: [build, deploy]
+    if: inputs.publish == 'pages'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Delete the site data artifacts this run replaced
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ needs.build.outputs.site-data-id }}
+        run: |
+          set -euo pipefail
+          [[ $KEEP =~ ^[0-9]+$ ]] || { echo "::error::no artifact id of this run's site data"; exit 1; }
+          name=__gh_security_toolkit__github_pages_site_data
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100" \
+            --jq ".artifacts[] | select(.id != ${KEEP}) | .id" |
+          while read -r id; do
+            [[ $id =~ ^[0-9]+$ ]] || continue
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}" \
+              && echo "Deleted artifact $id" || echo "::warning::could not delete artifact $id"
+          done

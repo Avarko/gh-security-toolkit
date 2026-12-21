@@ -7,7 +7,7 @@ script. Passing the value through `env:` and referencing "$VAR" keeps it data.
 
 This check exists because the repository had 231 such interpolations, two of
 which were exploitable: a branch name reaching `eval` in the TruffleHog
-scanner, and the artifact-name validator executing the very input it was
+scanner action, and the artifact-name validator executing the very input it was
 called on to make safe.
 
 Lines are matched, not parsed: a run: value in flow style ({run: ...}), under a
@@ -51,10 +51,7 @@ def run_blocks(lines):
 
 
 def main():
-    paths = sorted(
-        set(glob.glob("actions/**/action.yml", recursive=True))
-        | set(glob.glob(".github/workflows/*.yml"))
-    )
+    paths = sorted(glob.glob(".github/workflows/*.y*ml"))
     findings = set()
     for path in paths:
         with open(path, encoding="utf-8") as handle:

@@ -1,0 +1,363 @@
+name: "gh-security-toolkit: security scan"
+
+# Scans a repository (and optionally a container image) with the toolkit's
+# pinned scanner image and publishes the results to the repository's GitHub
+# Pages dashboard, or only as an artifact.
+#
+# Call it as a job of its own, pinned by commit, with a permissions ceiling:
+#
+#   security-scan:
+#     needs: build
+#     uses: Avarko/gh-security-toolkit/.github/workflows/security-scan.yml@<commit>  # v3.x.y
+#     permissions:
+#       contents: read
+#       actions: write      # history (read) and cleanup of old site data
+#       pages: write        # deploy only
+#       id-token: write     # deploy only (actions/deploy-pages)
+#     with:
+#       channel: nightly
+#       image-artifact: app-image
+#       image-ref: app:nightly
+#
+# Why a reusable workflow and no composite actions: a step runs with
+# everything its job has (the token's permissions, id-token: write, cloud
+# credentials an earlier step exported, registry logins on disk), and
+# GitHub Actions has no permissions per step. Every job below gets only what
+# it needs, on a runner of its own:
+#
+#   history  actions: read, pages: read  GitHub's API and download-artifact;
+#                                         nothing from this repository runs
+#   build    contents: read              this toolkit's scripts and scanners
+#   deploy   pages: write, id-token      GitHub's deploy-pages only
+#   cleanup  actions: write              GitHub's API only
+#
+# The toolkit's own code runs only in build, checked out from
+# job.workflow_sha: the commit the caller pinned, whatever the caller's own
+# repository holds.
+
+on:
+  workflow_call:
+    inputs:
+      channel:
+        description: "Scan stream name (letters, digits, - and _; at most 35; starting and ending with a letter or digit). Each channel has its own history on the dashboard."
+        type: string
+        required: true
+      image-artifact:
+        description: >
+          Name of an artifact of this run holding the image to scan as one
+          `docker save` tar (for example uploaded by the build job). Empty:
+          no image scan.
+        type: string
+        required: false
+        default: ""
+      image-ref:
+        description: "The image's name:tag inside that tar. Required with image-artifact."
+        type: string
+        required: false
+        default: ""
+      fs-artifact:
+        description: >
+          Name of an artifact of this run holding the files to scan (build
+          output, lock files, Dockerfiles). Empty: the repository is checked
+          out at the commit that triggered the run and scanned as it is.
+        type: string
+        required: false
+        default: ""
+      config-overrides:
+        description: "Optional YAML or JSON overriding .gh-security-toolkit/config.yaml for the dashboard (org_display_name, org_logo_url, repo_display_name)."
+        type: string
+        required: false
+        default: ""
+      publish:
+        description: "'pages': publish to the repository's private GitHub Pages dashboard. 'artifact': only upload the reports as the artifact security-scan-<channel>."
+        type: string
+        required: false
+        default: "pages"
+      runner:
+        description: "Runner label for the scan job, for example ubuntu-24.04-arm to scan an arm64 image natively. The other jobs run on ubuntu-24.04."
+        type: string
+        required: false
+        default: "ubuntu-24.04"
+    outputs:
+      results-artifact:
+        description: "Name of the artifact with the reports, manifest.json and scan-context.json."
+        value: ${{ jobs.build.outputs.results-artifact }}
+      page-url:
+        description: "URL of the deployed dashboard (publish: pages)."
+        value: ${{ jobs.deploy.outputs.page-url }}
+
+permissions: {}
+
+jobs:
+  history:
+    name: Previous site data
+    if: inputs.publish == 'pages'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      pages: read
+    outputs:
+      found: ${{ steps.find.outputs.found }}
+    steps:
+      - name: Refuse a public Pages site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          public=$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq '.public' 2>/dev/null || echo unknown)
+          case "$public" in
+            true)
+              echo "::error::GitHub Pages of ${GITHUB_REPOSITORY} is public. Scan results must not be published there: make it private (Settings, Pages) or use publish: artifact."
+              exit 1 ;;
+            false) echo "GitHub Pages is private" ;;
+            *) echo "::warning::Could not read the Pages visibility (Pages not enabled yet?). Check after the first deployment that it is private." ;;
+          esac
+
+      - name: Find the newest site data
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          name=__gh_security_toolkit__github_pages_site_data
+          row=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100" \
+            --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | reverse | .[0] // empty | "\(.id) \(.workflow_run.id)"')
+          if [ -z "$row" ]; then
+            echo "No previous site data: this run starts the history"
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          read -r id run <<<"$row"
+          [[ $id =~ ^[0-9]+$ && $run =~ ^[0-9]+$ ]] || { echo "::error::unexpected artifact '$row'"; exit 1; }
+          { echo "found=true"; echo "id=$id"; echo "run=$run"; } >> "$GITHUB_OUTPUT"
+
+      - name: Download it
+        if: steps.find.outputs.found == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          artifact-ids: ${{ steps.find.outputs.id }}
+          run-id: ${{ steps.find.outputs.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/history
+
+      - name: Hand it to the build job
+        if: steps.find.outputs.found == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: __gh_security_toolkit__previous_site_data
+          overwrite: true
+          path: ${{ runner.temp }}/history
+          retention-days: 1
+          if-no-files-found: error
+
+  build:
+    name: Scan and build
+    needs: history
+    if: ${{ !cancelled() && (needs.history.result == 'success' || needs.history.result == 'skipped') }}
+    runs-on: ${{ inputs.runner }}
+    permissions:
+      contents: read
+    outputs:
+      results-artifact: ${{ steps.names.outputs.results }}
+      site-data-id: ${{ steps.site_data.outputs.artifact-id }}
+    steps:
+      - name: Check the inputs
+        id: names
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          PUBLISH: ${{ inputs.publish }}
+          IMAGE_ARTIFACT: ${{ inputs.image-artifact }}
+          IMAGE_REF: ${{ inputs.image-ref }}
+        run: |
+          set -euo pipefail
+          [[ $CHANNEL =~ ^[A-Za-z0-9]([A-Za-z0-9_-]{0,33}[A-Za-z0-9])?$ ]] || { echo "::error::channel '$CHANNEL': letters, digits, - and _, at most 35, starting and ending with a letter or digit"; exit 1; }
+          case "$PUBLISH" in pages|artifact) ;; *) echo "::error::publish must be pages or artifact, not '$PUBLISH'"; exit 1 ;; esac
+          if [ -n "$IMAGE_ARTIFACT" ] && [ -z "$IMAGE_REF" ]; then echo "::error::image-artifact needs image-ref"; exit 1; fi
+          if [ -z "$IMAGE_ARTIFACT" ] && [ -n "$IMAGE_REF" ]; then echo "::error::image-ref needs image-artifact: the image comes to this job as an artifact"; exit 1; fi
+          echo "results=security-scan-${CHANNEL}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: src
+          persist-credentials: false
+
+      - name: Check out this toolkit at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: _toolkit
+          persist-credentials: false
+
+      - name: Download the files to scan
+        if: inputs.fs-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: ${{ inputs.fs-artifact }}
+          path: fs
+
+      - name: Download the image
+        if: inputs.image-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: ${{ inputs.image-artifact }}
+          path: ${{ runner.temp }}/image
+
+      - name: Load the image
+        if: inputs.image-artifact != ''
+        env:
+          IMAGE_DIR: ${{ runner.temp }}/image
+          IMAGE_REF: ${{ inputs.image-ref }}
+        run: |
+          set -euo pipefail
+          mapfile -t tars < <(find "$IMAGE_DIR" -type f -name '*.tar')
+          [ "${#tars[@]}" -eq 1 ] || { echo "::error::the image artifact must hold exactly one .tar (docker save), found ${#tars[@]}"; exit 1; }
+          docker load -i "${tars[0]}"
+          docker image inspect "$IMAGE_REF" >/dev/null || { echo "::error::the tar does not contain $IMAGE_REF"; exit 1; }
+
+      - name: Read .gh-security-toolkit/config.yaml
+        id: config
+        working-directory: src
+        env:
+          INPUT_CONFIG_OVERRIDES: ${{ inputs.config-overrides }}
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+        run: '"$TOOLKIT/lib/security-scan/read-client-config.sh"'
+
+      - name: Scan
+        id: scan
+        env:
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+          TOOLKIT_REF: ${{ job.workflow_sha }}
+          TOOLKIT_REPOSITORY: ${{ job.workflow_repository }}
+          INPUT_PATH: ${{ inputs.fs-artifact != '' && 'fs' || 'src' }}
+          INPUT_IMAGE_REF: ${{ inputs.image-ref }}
+          INPUT_OUTPUT_DIR: ${{ runner.temp }}/scan
+          INPUT_SEMGREP_CONFIGS: ${{ steps.config.outputs.semgrep_configs }}
+          TRIVY_CONFIG: ${{ steps.config.outputs.trivy_config }}
+          INPUT_FAIL_ON_ERROR: "true"
+          INPUT_TARGET_COMMIT: ${{ github.sha }}
+          INPUT_TARGET_REMOTE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # The scan reads trivy.yaml or .trivy.yaml in the scanned
+          # directory's root. A config.yaml naming another file (or files
+          # from an artifact, which may lack it) gets the repository's copy
+          # there, unless the root has one of its own.
+          if [ -n "$TRIVY_CONFIG" ] && [ ! -e "$INPUT_PATH/trivy.yaml" ] && [ ! -e "$INPUT_PATH/.trivy.yaml" ]; then
+            case "$TRIVY_CONFIG" in
+              /*|*..*) echo "::error::scanning.trivy.config must be a path inside the repository: '$TRIVY_CONFIG'"; exit 1 ;;
+            esac
+            if [ -f "src/$TRIVY_CONFIG" ]; then
+              cp -- "src/$TRIVY_CONFIG" "$INPUT_PATH/trivy.yaml"
+            else
+              echo "::warning::scanning.trivy.config names '$TRIVY_CONFIG', which the repository does not have"
+            fi
+          fi
+          "$TOOLKIT/lib/scan/scan.sh"
+
+      - name: Collect the results
+        env:
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+          SCAN_DIR: ${{ runner.temp }}/scan
+          OUTDIR: ${{ runner.temp }}/results
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_ORG_DISPLAY_NAME: ${{ steps.config.outputs.org_display_name }}
+          INPUT_ORG_LOGO_URL: ${{ steps.config.outputs.org_logo_url }}
+          INPUT_REPO_DISPLAY_NAME: ${{ steps.config.outputs.repo_display_name }}
+        run: |
+          set -euo pipefail
+          "$TOOLKIT/lib/security-scan/pages-results.sh" "$SCAN_DIR" "$OUTDIR"
+          INPUT_OUTPUT_FILE="$OUTDIR/scan-context.json" "$TOOLKIT/lib/security-scan/create-scan-context.sh"
+
+      - name: Upload the results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ${{ steps.names.outputs.results }}
+          path: ${{ runner.temp }}/results
+          if-no-files-found: error
+
+      - name: Download the previous site data
+        if: inputs.publish == 'pages' && needs.history.outputs.found == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: __gh_security_toolkit__previous_site_data
+          path: ${{ runner.temp }}/history
+
+      - name: Set up Node.js
+        if: inputs.publish == 'pages'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: '>=26.15.1'
+
+      - name: Build the site
+        if: inputs.publish == 'pages'
+        env:
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+          OUTDIR: ${{ runner.temp }}/results
+          HISTORY: ${{ runner.temp }}/history
+          WORK: ${{ runner.temp }}/pages
+        run: '"$TOOLKIT/lib/pages/build-site.sh" "$OUTDIR" "$HISTORY" "$WORK"'
+
+      - name: Upload the site data for the next run
+        id: site_data
+        if: inputs.publish == 'pages'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: __gh_security_toolkit__github_pages_site_data
+          overwrite: true
+          path: ${{ runner.temp }}/pages/site-data/scan-history.tar.gz
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Upload the site
+        if: inputs.publish == 'pages'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: ${{ runner.temp }}/pages/site
+          name: __gh_security_toolkit__github_pages_deployment
+          retention-days: 1
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: inputs.publish == 'pages'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page-url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
+        with:
+          artifact_name: __gh_security_toolkit__github_pages_deployment
+
+  cleanup:
+    name: Remove older site data
+    needs: [build, deploy]
+    if: inputs.publish == 'pages'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Delete the site data artifacts this run replaced
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP: ${{ needs.build.outputs.site-data-id }}
+        run: |
+          set -euo pipefail
+          [[ $KEEP =~ ^[0-9]+$ ]] || { echo "::error::no artifact id of this run's site data"; exit 1; }
+          name=__gh_security_toolkit__github_pages_site_data
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100" \
+            --jq ".artifacts[] | select(.id != ${KEEP}) | .id" |
+          while read -r id; do
+            [[ $id =~ ^[0-9]+$ ]] || continue
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}" \
+              && echo "Deleted artifact $id" || echo "::warning::could not delete artifact $id"
+          done

@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Point the documentation's examples at a published release.
 
-    update-doc-pins.py 2.3.0
+    update-doc-pins.py 3.0.0
 
 The examples pin the toolkit by commit, with the release after it:
 
-    uses: Avarko/gh-security-toolkit/actions/scan@<commit>  # v2.3.0
+    uses: Avarko/gh-security-toolkit/.github/workflows/scan.yml@<commit>  # v3.0.0
 
 A release's commit exists only once it is merged and tagged, so the release
-pull request cannot name it. Run this after "[Internal] Release actions" has
+pull request cannot name it. Run this after "[Internal] Release workflows" has
 tagged v<version>, and open a pull request with the result. It rewrites, in
 every tracked Markdown file, each `uses:` of this repository that is pinned
 by a full commit SHA or by the placeholder "<release commit>" (used for an
-example of something not yet released), and leaves `@v2`, `@main` and
+example of something not yet released), and leaves `@v3`, `@main` and
 anything else alone. The commit comes from the tag, fetched from origin, so
 the examples can only name a release that exists.
 
@@ -23,7 +23,7 @@ import re
 import subprocess
 import sys
 
-VERSION = re.compile(r"^2\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+VERSION = re.compile(r"^3\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 PIN = re.compile(
     r"^([ \t]*(?:-[ \t]*)?uses:[ \t]*Avarko/gh-security-toolkit(?:/[A-Za-z0-9._/-]+)?@)"
     r"(?:[0-9a-f]{40}|<release commit>)"
@@ -59,7 +59,7 @@ def main(argv):
     commit = git("rev-parse", f"{tag}^{{commit}}").strip()
     # The newest release only: a placeholder stands for a release that does
     # not exist yet, and an older one would not have what its example uses.
-    remote = git("ls-remote", "--tags", "--refs", "origin", "refs/tags/v2.*.*")
+    remote = git("ls-remote", "--tags", "--refs", "origin", "refs/tags/v3.*.*")
     versions = [line.rsplit("/", 1)[-1][1:] for line in remote.splitlines()]
     newest = max((v for v in versions if VERSION.match(v)),
                  key=lambda v: tuple(map(int, v.split("."))))
