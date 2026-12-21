@@ -73,15 +73,23 @@ inputs skip the jobs that use it (`publish: artifact` skips the Pages jobs).
 
 **What each job runs, and with what.**
 
+Every job of `scan.yml`, `security-scan.yml`, `test-reports.yml` and
+`secret-scan.yml` asks for `contents: read` too: GitHub's egress firewall
+reads its policy with the job's token (README, "Egress firewall"). On the
+baseline, notify, history, deploy and cleanup jobs that is read access to the
+caller's repository they do not otherwise need; they run only lines of the
+workflow file, GitHub's own actions and the toolkit's scripts, and none of
+them checks the repository out.
+
 | Workflow | Job | Permissions | Runs |
 |---|---|---|---|
-| `scan.yml` | `baseline` | `actions: read` | `lib/findings/fetch-baseline.sh` from the pinned commit, `gh`, `jq`, `unzip`; nothing of the caller's repository, no scanner |
+| `scan.yml` | `baseline` | `actions: read`, `contents: read` | `lib/findings/fetch-baseline.sh` from the pinned commit, `gh`, `jq`, `unzip`; nothing of the caller's repository, no scanner |
 | | `scan` | `contents: read` | the scanners (scanner image by digest), `lib/scan`, `lib/findings`, `lib/trufflehog` |
-| | `notify` | none | `lib/slack/from-findings.sh`, with only the Slack webhook or bot token |
-| `security-scan.yml`, `test-reports.yml` | `history` | `actions: read`, `pages: read` | inline `gh api` in the workflow file (Pages visibility, newest site data) and GitHub's `download-artifact`/`upload-artifact` |
+| | `notify` | `contents: read` | `lib/slack/from-findings.sh`, with only the Slack webhook or bot token |
+| `security-scan.yml`, `test-reports.yml` | `history` | `actions: read`, `pages: read`, `contents: read` | inline `gh api` in the workflow file (Pages visibility, newest site data) and GitHub's `download-artifact`/`upload-artifact` |
 | | `build` | `contents: read` | the scanners, the dashboard build (Node, npm), the JBang site builder |
-| | `deploy` | `pages: write`, `id-token: write` | GitHub's `deploy-pages`, nothing else |
-| | `cleanup` | `actions: write` | inline `gh api` deleting the site data artifacts this run replaced |
+| | `deploy` | `pages: write`, `id-token: write`, `contents: read` | GitHub's `deploy-pages`, nothing else |
+| | `cleanup` | `actions: write`, `contents: read` | inline `gh api` deleting the site data artifacts this run replaced |
 | `secret-scan.yml` | `secret-scan` | `contents: read` | TruffleHog (scanner image), `lib/trufflehog` |
 | `manage-artifacts.yml` | `manage-artifacts` (validation, LIST, GET) | `actions: read` | inline `gh api`, `unzip`/`tar` on the artifact GET previews; no checkout |
 | | `delete-artifacts` (DELETE) | `actions: write` | inline `gh api`; no checkout |

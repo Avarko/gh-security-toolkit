@@ -625,9 +625,9 @@ Without `fs-artifact` the workflow checks out the commit the run is for, with
 
 | Job | Permissions | Runs |
 |---|---|---|
-| `baseline` | `actions: read` | the toolkit's `lib/findings/fetch-baseline.sh`, `gh`, `jq`; nothing of your repository, no scanner |
+| `baseline` | `actions: read`, `contents: read` | the toolkit's `lib/findings/fetch-baseline.sh`, `gh`, `jq`; nothing of your repository, no scanner |
 | `scan` | `contents: read` | the scans, in the scanner image named by digest in [`image.ref`](image.ref); `findings.json` |
-| `notify` | none | the Slack script, with only the webhook or bot token |
+| `notify` | `contents: read` | the Slack script, with only the webhook or bot token |
 
 | Input | Default | |
 |---|---|---|
@@ -644,7 +644,8 @@ Without `fs-artifact` the workflow checks out the commit the run is for, with
 | `fail-on` | `none` | `CRITICAL`, `HIGH`, `MEDIUM` or `LOW`: fail on new findings at or above it |
 | `notify-on` | `critical_only` | `critical_only`, `high_and_critical` or `all` |
 | `slack-channel` | | With the `slack-bot-token` secret instead of a webhook |
-| `runner` | `ubuntu-24.04` | Runner of the scan job, e.g. `ubuntu-24.04-arm` for an arm64 image |
+| `runner` | `ubuntu-24.04` | Runner of the scan job, e.g. `ubuntu-24.04-arm` for an arm64 image, or `ubuntu-24.04-firewall` ([egress firewall](#egress-firewall-technical-preview)) |
+| `support-runner` | `ubuntu-24.04` | Runner of the `baseline` and `notify` jobs |
 
 Outputs: `results-artifact` (the artifact with the reports, `manifest.json`,
 `findings.json` and `FINDINGS.md`), `new-high-critical`, `has-previous`.
@@ -692,10 +693,10 @@ would otherwise expand them.
 
 | Job | Permissions | Runs |
 |---|---|---|
-| `history` | `actions: read`, `pages: read` | inline `gh api` (Pages must be private; newest site data) and GitHub's `download-artifact`/`upload-artifact` |
+| `history` | `actions: read`, `pages: read`, `contents: read` | inline `gh api` (Pages must be private; newest site data) and GitHub's `download-artifact`/`upload-artifact` |
 | `build` | `contents: read` | the scans, the dashboard build and the site builder, from the pinned toolkit commit |
-| `deploy` | `pages: write`, `id-token: write` | GitHub's `deploy-pages`, nothing else |
-| `cleanup` | `actions: write` | inline `gh api`: deletes the site data this run replaced |
+| `deploy` | `pages: write`, `id-token: write`, `contents: read` | GitHub's `deploy-pages`, nothing else |
+| `cleanup` | `actions: write`, `contents: read` | inline `gh api`: deletes the site data this run replaced |
 
 `publish: artifact` skips Pages: the reports, renamed for the dashboard
 (`trivy-fs-results.json` with the config scan's results merged in,
@@ -705,7 +706,9 @@ output). The caller still grants the full ceiling above: GitHub checks it
 against every job of a called workflow before running any, including the
 history, deploy and cleanup jobs that `publish: artifact` skips; the job that
 runs gets `contents: read` only. Other inputs: `config-overrides` (YAML or JSON overriding
-the dashboard branding of `.gh-security-toolkit/config.yaml`) and `runner`.
+the dashboard branding of `.gh-security-toolkit/config.yaml`), `runner` (the build
+job's) and `support-runner` (history, deploy, cleanup). `test-reports.yml` takes
+the same two.
 Output: `results-artifact`, `page-url`.
 
 Pages must be **private** (GitHub Enterprise Cloud); the history job refuses a
@@ -746,7 +749,53 @@ repository.
       head: ${{ github.event.pull_request.head.sha || github.sha }}
 ```
 
-One job, `contents: read`. See [docs/secret-scan.md](docs/secret-scan.md).
+One job, `contents: read`, on `runner` (default `ubuntu-24.04`). See [docs/secret-scan.md](docs/secret-scan.md).
+
+### Egress firewall (technical preview)
+
+GitHub's native egress firewall limits where a job can connect. It runs
+outside the runner VM, so a step with root access cannot turn it off. It is in
+technical preview, Linux only, on standard runners through the label
+`ubuntu-24.04-firewall`
+([early access](https://github.com/github-early-access/actions-native-egress-firewall)).
+Every job of these workflows can run on it: set `runner` and `support-runner`
+(`runner` alone for `secret-scan.yml`) to `ubuntu-24.04-firewall`. Every job
+asks for `contents: read`, because the firewall reads its policy with the
+job's token and, without it, applies none and says nothing.
+
+The policy is `.github/egress-firewall.yaml` in your repository, read from the
+ref the run started from. GitHub's own hosts (`github.com`, `codeload`,
+`*.actions.githubusercontent.com`, Actions storage) are allowed by default.
+What the toolkit needs besides, measured with `test-workflows.yml` on the
+firewall runner in log mode and then passing in enforce mode:
+
+```yaml
+mode: enforce
+allow:
+  - api.github.com                        # gh in baseline/history/cleanup; setup-node
+  - ghcr.io                               # scanner image, vulnerability databases, helper
+  - pkg-containers.githubusercontent.com  # ghcr.io blobs
+  - tuf-repo-cdn.sigstore.dev             # cosign's trust root, for the database signatures
+  - semgrep.dev                           # registry rulesets (p/...); not needed with local configs only
+  # publish: pages only: the dashboard and site build
+  - release-assets.githubusercontent.com  # Node and JBang downloads
+  - registry.npmjs.org
+  - repo1.maven.org                       # the site builder's dependencies
+  # notify, with a Slack webhook or bot token
+  - hooks.slack.com
+  - slack.com
+```
+
+Add what your own jobs in the same workflow need. Start with `mode: log` or
+`mode: audit` and read the `firewall-decisions-*` artifacts of a run. The
+blocked NTP packets (port 123) and the runner's own DNS probes of
+`pkg.github.com` and `copilot-proxy.githubusercontent.com` that enforce mode
+records break nothing. `deploy-pages` and Slack were not run in the
+measurement; they are listed from what they call.
+
+An allow list that contains `github.com` cannot stop a leak through GitHub
+itself: logs, artifacts, the API. The firewall is a layer on top of the job
+split above, not a replacement for it.
 
 ### Which ref to pin
 
