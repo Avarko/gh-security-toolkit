@@ -54,8 +54,8 @@ Environment:
                                      the full JSON report is always in .scanx/
   SCANX_OFFLINE=1                    No network: skip update checks, image pulls and Semgrep
   SCANX_NO_UPDATE=1                  Network, but no update check before the command
-  SCANX_CHECK_INTERVAL_MINUTES=10    How long a successful check for a newer scanx or
-                                     image holds (default 10; 0 checks on every run)
+  SCANX_CHECK_INTERVAL_MINUTES=10    How long a successful check for a newer scanx
+                                     holds (default 10; 0 checks on every run)
   SCANX_NO_PROGRESS=1                Same as --no-progress
   GHST_SCAN_PARALLEL=0               scanx scan runs its scans one after another
                                      instead of side by side
@@ -119,7 +119,9 @@ version() {
 # upstream, then start again from the updated script, since this one may be
 # what changed. It never merges, rebases or touches local changes; a clone that
 # cannot be fast-forwarded is reported and scanned as it is. The image half is
-# the Makefile's, told below to check as often as this one instead of once a day.
+# the Makefile's: the digest the clone's image.ref names, pulled only when it
+# is missing. An image named by tag instead (__GHST_IMAGE) is checked as often
+# as this one, rather than once a day.
 short() { git -C "$SCANX_HOME" rev-parse --short=12 "$1" 2>/dev/null || echo unknown; }
 
 # A successful check holds for SCANX_CHECK_INTERVAL_MINUTES, for scanx and the

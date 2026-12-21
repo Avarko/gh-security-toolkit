@@ -64,8 +64,9 @@ Before proposing a bump, check the candidate rather than its changelog:
 **Scanning this repository does not scan the image.** `scanx scan` here sees
 the working tree, and the image's OS packages are pinned only in
 `cli/apko.lock.json`, which Trivy does not read. When you scan or review the
-toolkit's security, also run `scanx scan trivy img
-ghcr.io/avarko/gh-security-toolkit:main` and report fixable highs; for the OS
+toolkit's security, also scan the image scanx runs, the digest in `image.ref`
+(`docker pull` it, then `scanx scan trivy img <that ref>`), and the newest
+`:main` build, and report fixable highs; for the OS
 layer the fix is `make image/lock` and a rebuild. Check a new lock before it
 ships: `make image/base`, then `scanx scan trivy img ghst-base:local-amd64`. A
 CI-built image is in GHCR: `docker pull` it first, since `trivy img` scans
