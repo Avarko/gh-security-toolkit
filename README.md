@@ -249,8 +249,13 @@ affected.
 ### Staying current
 
 Every `scanx scan`, `scanx db` and `scanx provenance` starts with
-"Checking for updates...": it fetches its own clone, fast-forwards it to the
-upstream of the checked-out branch and restarts itself if anything changed.
+"Checking for updates...": it fetches its own clone, moves it to the newest
+release (a `vX.Y.Z` tag on `main`) and restarts itself if anything changed.
+`scanx version` names the release. A clone installed on `main` moves to the
+newest release on its first check and stays on releases from then on, in a
+detached HEAD: it moves only forward, to a release that contains the one it
+is on, so a tag put on an older commit is passed over. Until a release of
+scanx that does this exists, a clone on `main` follows `main` as before.
 The scanner image is the one the clone's `image.ref` names by digest, the
 image the CI workflows of the same commit run; it changes only with a release
 pull request, and is pulled once when it is not there. `__GHST_IMAGE=<ref>`
@@ -265,10 +270,13 @@ Offline, each scan tries the registry once before going on.
 `SCANX_NO_UPDATE=1` skips the check for one command; `SCANX_OFFLINE=1` is the
 way out on an air-gapped machine. The databases refresh themselves as before.
 
-What lands on the branch your clone follows runs on your machine at your next
-scan, with no step of yours in between, and the commits are not
-signature-checked. Keep the clone on `main`; a feature branch you checked out
-once keeps updating from that branch.
+What a release contains runs on your machine at your next scan, with no
+step of yours in between, and the commits are not signature-checked. A
+release is approved in the `release` environment; a merge to `main` is not
+enough. A clone on another branch, or any clone with `SCANX_FOLLOW=branch`,
+fast-forwards to its branch's upstream instead: that is for work on scanx
+itself, and runs whatever lands on that branch. To return to releases:
+`git -C <clone> switch main`, then `scanx update`.
 
 `scanx` is run directly from the command line. Project Makefiles should not
 wrap it: repositories are shared with developers who do not have scanx.

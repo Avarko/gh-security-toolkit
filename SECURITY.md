@@ -173,7 +173,16 @@ still pulls by tag. main itself takes a
 change with no approving review today, so the anchor is as strong as the
 repository's branch rules. Boundary (1) does not: it is
 trust-on-first-use over HTTPS, pinned by ref, and there is no anchor available
-before the toolkit is bootstrapped (F-5). Boundary (4) is defended in the
+before the toolkit is bootstrapped (F-5).
+
+scanx's own code, which runs on the host and not in the container, follows
+releases rather than main: each check moves its clone to the newest `vX.Y.Z`
+tag whose commit is on main, and only forward. A change therefore reaches the
+machines that run scanx through a release approved in the `release`
+environment, not through a merge. Today any writer can still create a `v*`
+tag (the tag rules forbid moving and deleting them, not creating), so the
+release gate holds only once tag creation is restricted to the release
+workflow; until then a tag on main is as strong as main itself. Boundary (4) is defended in the
 client, and a client is not where isolation can be enforced -- per-tenant
 hosting is (F-7).
 

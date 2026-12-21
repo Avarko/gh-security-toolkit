@@ -43,7 +43,7 @@ Vulnerability database:
 
 Toolkit:
   scanx provenance                   What a scan here would run: image, databases, versions
-  scanx update                       Update scanx itself now (git pull --ff-only);
+  scanx update                       Update scanx itself now, to the newest release;
                                      scans, db and provenance already do this first
   scanx clean                        Remove the cached scanner image
   scanx version                      Print the installed version
@@ -56,6 +56,8 @@ Environment:
   SCANX_NO_UPDATE=1                  Network, but no update check before the command
   SCANX_CHECK_INTERVAL_MINUTES=10    How long a successful check for a newer scanx
                                      holds (default 10; 0 checks on every run)
+  SCANX_FOLLOW=branch                Follow the checked-out branch's upstream instead
+                                     of releases (for work on scanx itself)
   SCANX_NO_PROGRESS=1                Same as --no-progress
   GHST_SCAN_PARALLEL=0               scanx scan runs its scans one after another
                                      instead of side by side
@@ -104,6 +106,11 @@ version() {
 	if command -v git >/dev/null 2>&1 && git -C "$SCANX_HOME" rev-parse --git-dir >/dev/null 2>&1; then
 		desc=$(git -C "$SCANX_HOME" describe --tags --always --dirty 2>/dev/null || echo unknown)
 		branch=$(git -C "$SCANX_HOME" branch --show-current 2>/dev/null || true)
+		if [ -z "$branch" ]; then
+			rel=$(git -C "$SCANX_HOME" for-each-ref --points-at=HEAD \
+				--format='%(refname:lstrip=3)' 'refs/scanx/tags/' 2>/dev/null | head -n 1)
+			[ -n "$rel" ] && branch="release $rel"
+		fi
 		echo "scanx $desc${branch:+ ($branch)} at $SCANX_HOME"
 	else
 		echo "scanx (not a git clone) at $SCANX_HOME"
@@ -115,13 +122,23 @@ version() {
 # machine on yesterday's scanner all of the next day, after a new image and
 # helper had been published.
 #
-# This half updates scanx itself: fetch the clone and fast-forward it to its
-# upstream, then start again from the updated script, since this one may be
-# what changed. It never merges, rebases or touches local changes; a clone that
-# cannot be fast-forwarded is reported and scanned as it is. The image half is
-# the Makefile's: the digest the clone's image.ref names, pulled only when it
-# is missing. An image named by tag instead (__GHST_IMAGE) is checked as often
-# as this one, rather than once a day.
+# This half updates scanx itself, then starts again from the updated script,
+# since this one may be what changed. A clone on main follows releases: it
+# moves to the newest v<major>.<minor>.<patch> tag whose commit is on main,
+# never to the tip of main. What lands on main is merged without a second
+# reviewer; a release is approved in the release environment first, so a
+# change reaches the machines that run scanx only with a release. A clone on
+# another branch, or with SCANX_FOLLOW=branch, fast-forwards to its upstream as
+# before (for work on scanx itself). It never merges, rebases or touches local
+# changes; a clone that cannot be moved is reported and scanned as it is. The
+# image half is the Makefile's: the digest the clone's image.ref names, pulled
+# only when it is missing. An image named by tag instead (__GHST_IMAGE) is
+# checked as often as this one, rather than once a day.
+#
+# A release is taken only when its own bin/scanx carries the line below:
+# an older release would follow main again, or not update at all, once it was
+# checked out. Until a release has it, a clone on main follows main.
+# scanx-follows-releases: 1
 short() { git -C "$SCANX_HOME" rev-parse --short=12 "$1" 2>/dev/null || echo unknown; }
 
 # A successful check holds for SCANX_CHECK_INTERVAL_MINUTES, for scanx and the
@@ -198,6 +215,52 @@ image_check_wait() {
 	export SCANX_IMAGE_CHECKED
 }
 
+# Fetch with the same bounds everywhere. Bounded without timeout(1), which
+# macOS lacks: HTTPS gives up on a stalled transfer, SSH on a connect that does
+# not answer. An SSH command the user configured (GIT_SSH_COMMAND, GIT_SSH,
+# core.sshCommand) is left alone, since it may carry the key this clone needs.
+scanx_fetch() {
+	to=""
+	command -v timeout >/dev/null 2>&1 && to="timeout 20"
+	if [ -z "${GIT_SSH_COMMAND:-}${GIT_SSH:-}" ] \
+		&& ! git -C "$SCANX_HOME" config core.sshCommand >/dev/null 2>&1; then
+		GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
+		export GIT_SSH_COMMAND
+	fi
+	GIT_TERMINAL_PROMPT=0 $to git -C "$SCANX_HOME" \
+		-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=15 fetch --quiet "$@" >/dev/null 2>&1
+}
+
+# The newest release scanx may move to, as "<tag> <commit>", or nothing. Tags
+# are fetched into refs/scanx/tags/, scanx's own namespace, so a tag of the
+# same name in the clone cannot make the fetch fail or take their place. A
+# release is a vX.Y.Z tag (no suffix) whose commit is on main ($1) and whose
+# bin/scanx follows releases; the newest by version that passes is the one.
+# With $2, only releases that contain that commit count: from a release, scanx
+# only moves forward, and a tag put on an older commit (a rollback, or a high
+# version number meant to freeze every machine on it) is passed over.
+newest_release() {
+	git -C "$SCANX_HOME" for-each-ref --sort=-v:refname \
+		--format='%(refname:lstrip=3)' 'refs/scanx/tags/' 2>/dev/null |
+		while IFS= read -r tag; do
+			case ${tag#v} in
+				'' | *[!0-9.]* | .* | *. | *..*) continue ;;
+				[0-9]*.[0-9]*.[0-9]*) ;;
+				*) continue ;;
+			esac
+			[ "$tag" = "v${tag#v}" ] || continue
+			commit=$(git -C "$SCANX_HOME" rev-parse -q --verify "refs/scanx/tags/$tag^{commit}" 2>/dev/null) || continue
+			git -C "$SCANX_HOME" merge-base --is-ancestor "$commit" "$1" 2>/dev/null || continue
+			if [ -n "${2:-}" ]; then
+				git -C "$SCANX_HOME" merge-base --is-ancestor "$2" "$commit" 2>/dev/null || continue
+			fi
+			git -C "$SCANX_HOME" show "$commit:bin/scanx" 2>/dev/null \
+				| grep -qx '# scanx-follows-releases: 1' || continue
+			echo "$tag $commit"
+			break
+		done
+}
+
 self_update() {
 	[ "${SCANX_OFFLINE:-0}" = "1" ] && return 0
 	[ "${SCANX_NO_UPDATE:-0}" = "1" ] && return 0
@@ -207,14 +270,74 @@ self_update() {
 		echo "   scanx: $SCANX_HOME is not a git clone, not updated" >&2
 		return 0
 	fi
-	if ! upstream=$(git -C "$SCANX_HOME" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null); then
-		echo "   scanx: branch '$(git -C "$SCANX_HOME" branch --show-current)' tracks no upstream, not updated" >&2
+	branch=$(git -C "$SCANX_HOME" branch --show-current 2>/dev/null || true)
+	if [ "${SCANX_FOLLOW:-releases}" = "branch" ] || { [ -n "$branch" ] && [ "$branch" != "main" ]; }; then
+		follow_branch "$@"
+	else
+		follow_releases "$branch" "$@"
+	fi
+}
+
+follow_releases() {
+	branch=$1
+	shift
+	remote=$(git -C "$SCANX_HOME" config branch.main.remote 2>/dev/null || echo origin)
+	main_ref="refs/remotes/$remote/main"
+	# On main (the first move to a release) any release will do: it is usually
+	# behind the tip, and that step back is the point. From a release, only
+	# forward.
+	floor=""
+	[ -n "$branch" ] || floor=$(git -C "$SCANX_HOME" rev-parse HEAD)
+	since=$(minutes_since_fetch)
+	if [ -n "$since" ] && [ "$since" -ge 0 ] && [ "$since" -lt "$check_interval" ]; then
+		release=$(newest_release "$main_ref" "$floor")
+		if [ -n "$release" ] && [ "$(git -C "$SCANX_HOME" rev-parse HEAD)" = "${release#* }" ]; then
+			echo "   scanx: up to date (${release%% *}, checked $since min ago)" >&2
+			return 0
+		fi
+	fi
+	if ! scanx_fetch --no-tags --prune "$remote" \
+		"+refs/heads/main:$main_ref" "+refs/tags/v*:refs/scanx/tags/v*"; then
+		echo "   scanx: could not reach $remote, continuing with $(short HEAD)" >&2
 		return 0
 	fi
-	# Bounded without timeout(1), which macOS lacks: HTTPS gives up on a stalled
-	# transfer, SSH on a connect that does not answer. An SSH command the user
-	# configured (GIT_SSH_COMMAND, GIT_SSH, core.sshCommand) is left alone, since
-	# it may carry the key this clone needs.
+	release=$(newest_release "$main_ref" "$floor")
+	if [ -z "$release" ]; then
+		if [ "$branch" = "main" ]; then
+			# Until the first release that follows releases: as before.
+			follow_branch "$@"
+			return 0
+		fi
+		echo "   scanx: no release on $remote includes $(short HEAD), not updated" >&2
+		return 0
+	fi
+	tag=${release%% *}
+	target=${release#* }
+	before=$(git -C "$SCANX_HOME" rev-parse HEAD)
+	if [ "$before" = "$target" ]; then
+		echo "   scanx: up to date ($tag)" >&2
+		return 0
+	fi
+	if [ -n "$(git -C "$SCANX_HOME" status --porcelain --untracked-files=no)" ]; then
+		echo "   scanx: has uncommitted changes, not updated" >&2
+		return 0
+	fi
+	if ! git -C "$SCANX_HOME" checkout --quiet --detach "$target" >/dev/null 2>&1; then
+		echo "   scanx: could not check out $tag, continuing with $(short HEAD)" >&2
+		return 0
+	fi
+	echo "⬆️  scanx updated $(short "$before") → $tag ($(short HEAD))" >&2
+	image_check_wait
+	SCANX_UPDATED=1 SCANX_NO_PROGRESS=${SCANX_NO_PROGRESS:-0} exec "$SCANX_HOME/bin/scanx" "$@"
+}
+
+follow_branch() {
+	if ! upstream=$(git -C "$SCANX_HOME" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null); then
+		cur=$(git -C "$SCANX_HOME" branch --show-current)
+		if [ -n "$cur" ]; then cur="branch '$cur'"; else cur="a detached HEAD"; fi
+		echo "   scanx: $cur tracks no upstream, not updated" >&2
+		return 0
+	fi
 	since=$(minutes_since_fetch)
 	if [ -n "$since" ] && [ "$since" -ge 0 ] && [ "$since" -lt "$check_interval" ]; then
 		if [ "$(git -C "$SCANX_HOME" rev-parse HEAD)" = "$(git -C "$SCANX_HOME" rev-parse '@{u}')" ]; then
@@ -222,15 +345,7 @@ self_update() {
 			return 0
 		fi
 	fi
-	to=""
-	command -v timeout >/dev/null 2>&1 && to="timeout 20"
-	if [ -z "${GIT_SSH_COMMAND:-}${GIT_SSH:-}" ] \
-		&& ! git -C "$SCANX_HOME" config core.sshCommand >/dev/null 2>&1; then
-		GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"
-		export GIT_SSH_COMMAND
-	fi
-	if ! GIT_TERMINAL_PROMPT=0 $to git -C "$SCANX_HOME" \
-		-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=15 fetch --quiet >/dev/null 2>&1; then
+	if ! scanx_fetch; then
 		echo "   scanx: could not reach $upstream, continuing with $(short HEAD)" >&2
 		return 0
 	fi
@@ -523,8 +638,11 @@ case $cmd in
 		command -v git >/dev/null 2>&1 || die "git is required for 'scanx update'"
 		git -C "$SCANX_HOME" rev-parse --git-dir >/dev/null 2>&1 \
 			|| die "$SCANX_HOME is not a git clone; reinstall to update"
-		echo "Updating scanx in $SCANX_HOME ..." >&2
-		git -C "$SCANX_HOME" pull --ff-only >&2
+		[ "${SCANX_OFFLINE:-0}" = "1" ] && die "SCANX_OFFLINE=1 is set; not updating"
+		# The same update a scan starts with, checked now whatever the interval.
+		check_interval=0
+		SCANX_NO_UPDATE=0
+		self_update update
 		version >&2
 		exit 0
 		;;
