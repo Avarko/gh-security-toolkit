@@ -43,6 +43,15 @@ was newest on build day without anyone looking.
 | zizmor (self-check) | `self-checks.yml` `ver_zizmor` | must equal the image's; the script fails otherwise |
 | apko (build only) | `int-manual-build-scanner-cli.yml` `ver_apko`; `.mise.toml` locally | version + sha256, Chainguard-signed checksums |
 
+**Scanning this repository does not scan the image.** `scanx scan` here sees
+the working tree, and the image's OS packages are pinned only in
+`cli/apko.lock.json`, which Trivy does not read. When you scan or review the
+toolkit's security, also run `scanx scan trivy img
+ghcr.io/avarko/gh-security-toolkit:main` (and the image a build produced, before
+it is released) and report fixable highs; for the OS layer the fix is
+`make image/lock` and a rebuild. The same holds for any project you scan
+that builds an image: build it and scan the image too.
+
 Before proposing a bump, check the candidate rather than its changelog:
 
 1. **Toolchain and dependencies of the actual binaries**, both architectures:
