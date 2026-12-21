@@ -682,8 +682,10 @@ would otherwise expand them.
 (`trivy-fs-results.json` with the config scan's results merged in,
 `trivy-image-results.json`, `semgrep-results.json`) and `scan-context.json`
 are uploaded as `security-scan-<channel>-<run attempt>` (the `results-artifact`
-output), and the caller needs only
-`contents: read`. Other inputs: `config-overrides` (YAML or JSON overriding
+output). The caller still grants the full ceiling above: GitHub checks it
+against every job of a called workflow before running any, including the
+history, deploy and cleanup jobs that `publish: artifact` skips; the job that
+runs gets `contents: read` only. Other inputs: `config-overrides` (YAML or JSON overriding
 the dashboard branding of `.gh-security-toolkit/config.yaml`) and `runner`.
 Output: `results-artifact`, `page-url`.
 

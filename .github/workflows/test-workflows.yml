@@ -160,8 +160,12 @@ jobs:
   scan-broken:
     name: scan.yml, broken Semgrep configuration
     needs: fixture
+    # The baseline job asks for actions: read even when it is skipped (no
+    # channel): GitHub checks the ceiling against every job of the called
+    # workflow before running any.
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/scan.yml
     with:
       fs-artifact: broken-amd64
@@ -264,8 +268,14 @@ jobs:
   security-scan:
     name: security-scan.yml
     needs: fixture
+    # The full ceiling even with publish: artifact, for the reason above: the
+    # history, deploy and cleanup jobs are skipped, but their permissions are
+    # checked. The build job, which runs, gets contents: read only.
     permissions:
       contents: read
+      actions: write
+      pages: write
+      id-token: write
     uses: ./.github/workflows/security-scan.yml
     with:
       channel: selftest
