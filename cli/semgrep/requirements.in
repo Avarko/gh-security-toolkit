@@ -2,7 +2,4 @@
 # `make image/semgrep-lock`, and check the result as AGENTS.md describes
 # ("Pinned components"). scripts/check-semgrep-config.py fails if this and
 # the lock differ.
-semgrep==1.185.0
-# Held back: the 1.185.0 re-lock took 2.16.3, released the same day
-# (2026-11-13). Drop this line at the next bump.
-pydantic-settings==2.16.2
+semgrep==1.190.0

@@ -556,11 +556,11 @@ jobs:
       # reaches outside the Semgrep tree fails the build.
       #
       # Bumping: requirements.in, then `make image/semgrep-lock`; see "Pinned
-      # components" in AGENTS.md. 1.185.0 (2026-11-10) adds structlog to the
-      # dependencies; Trivy finds no fixed high or critical in it or in
-      # 1.180.0, so pinning it at three days old was a decision to keep
-      # current, not a security fix. pydantic-settings is held at 2.16.2 in
-      # requirements.in: the re-lock otherwise took 2.16.3, released that day.
+      # components" in AGENTS.md. 1.190.0 (2026-12-17) over 1.185.0: it
+      # allows opentelemetry-api 1.45.x, which fixes two mediums
+      # (CVE-2026-114603, CVE-2026-126360). It still pins mcp==1.29.0 (one
+      # high, five mediums, in .trivyignore; only `semgrep mcp` uses it) and
+      # wcmatch~=8.3 (one medium), so no newer Semgrep fixes those.
       - name: Install Semgrep
         id: semgrep
         env:
