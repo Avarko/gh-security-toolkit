@@ -275,8 +275,9 @@ way out on an air-gapped machine. The databases refresh themselves as before.
 
 What a release contains runs on your machine at your next scan, with no
 step of yours in between, and the commits are not signature-checked. A
-release is approved in the `release` environment; a merge to `main` is not
-enough. A clone on another branch, or any clone with `SCANX_FOLLOW=branch`,
+release is meant to be approved in the `release` environment, but until
+creating `v*` tags is restricted to that workflow, anyone who can push a tag
+can make one on `main`'s tip, and that runs too. A clone on another branch, or any clone with `SCANX_FOLLOW=branch`,
 fast-forwards to its branch's upstream instead: that is for work on scanx
 itself, and runs whatever lands on that branch. To return to releases:
 `git -C <clone> switch main`, then `scanx update`.

@@ -107,10 +107,11 @@ version() {
 		desc=$(git -C "$SCANX_HOME" describe --tags --always --dirty 2>/dev/null || echo unknown)
 		branch=$(git -C "$SCANX_HOME" branch --show-current 2>/dev/null || true)
 		if [ -z "$branch" ]; then
-			for rel in $(git -C "$SCANX_HOME" for-each-ref --points-at=HEAD --sort=-v:refname \
-				--format='%(refname:lstrip=3)' 'refs/scanx/tags/' 2>/dev/null); do
-				is_release_name "$rel" && { branch="release $rel"; break; }
-			done
+			rel=$(git -C "$SCANX_HOME" for-each-ref --points-at=HEAD --sort=-v:refname \
+				--format='%(refname:lstrip=3)' 'refs/scanx/tags/' 2>/dev/null \
+				| grep -E -m 1 '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' || true)
+			# describe reads refs/tags, which scanx does not fetch.
+			[ -z "$rel" ] || { desc=$rel; branch="release, $(git -C "$SCANX_HOME" rev-parse --short=12 HEAD)"; }
 		fi
 		echo "scanx $desc${branch:+ ($branch)} at $SCANX_HOME"
 	else
@@ -232,43 +233,38 @@ scanx_fetch() {
 		-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=15 fetch --quiet "$@" >/dev/null 2>&1
 }
 
-# A release tag's name: vX.Y.Z, numbers without leading zeros, no suffix.
-is_release_name() {
-	printf '%s\n' "$1" | grep -Eqx 'v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
-}
-
 # The release scanx may move to, as "<tag> <commit>", or nothing. Tags are
 # fetched into refs/scanx/tags/, scanx's own namespace, so a tag of the same
 # name in the clone cannot make the fetch fail or take their place. A release
-# is a vX.Y.Z tag whose commit is on main ($1) and whose bin/scanx follows
-# releases. Of those, the one furthest along main wins, not the highest
-# version: any writer can create a tag, and a high number put on an old
-# commit would otherwise hold every machine there, or send a fresh clone back
-# to it. The version only breaks a tie between tags on the same commit. With
-# $2, only releases that contain that commit count, so scanx never moves back.
+# is a vX.Y.Z tag (numbers without leading zeros) on main's first-parent line
+# ($1) whose bin/scanx follows releases. Of those, the one nearest main's tip
+# wins, not the highest version: any writer can create a tag, and a high
+# number put on an old commit would otherwise hold every machine there, or
+# send a fresh clone back to it. With $2, only releases that contain that
+# commit count, so scanx never moves back.
+#
+# A fixed number of processes whatever the number of tags: tags cannot be
+# deleted, so a check that cost a process per tag could be made slow for
+# good. for-each-ref drops tags not on main (or not containing $2) in one
+# pass, one rev-list walks main, and only commits that carry a release are
+# looked into, newest first, until one has the marker.
 newest_release() {
-	best=""
-	best_commit=""
-	for tag in $(git -C "$SCANX_HOME" for-each-ref --sort=-v:refname \
-		--format='%(refname:lstrip=3)' 'refs/scanx/tags/' 2>/dev/null); do
-		is_release_name "$tag" || continue
-		commit=$(git -C "$SCANX_HOME" rev-parse -q --verify "refs/scanx/tags/$tag^{commit}" 2>/dev/null) || continue
-		# Not past the best so far (an ancestor of it, or the same commit with a
-		# lower version, which sorts later): nothing to check.
-		if [ -n "$best_commit" ]; then
-			[ "$commit" != "$best_commit" ] || continue
-			git -C "$SCANX_HOME" merge-base --is-ancestor "$best_commit" "$commit" 2>/dev/null || continue
-		fi
-		git -C "$SCANX_HOME" merge-base --is-ancestor "$commit" "$1" 2>/dev/null || continue
-		if [ -n "${2:-}" ]; then
-			git -C "$SCANX_HOME" merge-base --is-ancestor "$2" "$commit" 2>/dev/null || continue
-		fi
-		git -C "$SCANX_HOME" show "$commit:bin/scanx" 2>/dev/null \
-			| grep -qx '# scanx-follows-releases: 1' || continue
-		best=$tag
-		best_commit=$commit
-	done
-	[ -z "$best" ] || echo "$best $best_commit"
+	tagged=$(git -C "$SCANX_HOME" for-each-ref --merged "$1" ${2:+--contains "$2"} \
+		--sort=-v:refname \
+		--format='%(if)%(*objectname)%(then)%(*objectname)%(else)%(objectname)%(end) %(refname:lstrip=3)' \
+		'refs/scanx/tags/' 2>/dev/null \
+		| grep -E ' v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') || return 0
+	{
+		printf '%s\n' "$tagged" | sed 's/^/T /'
+		git -C "$SCANX_HOME" rev-list --first-parent "$1" 2>/dev/null | sed 's/^/C /'
+	} | awk '$1 == "T" { if (!($2 in name)) name[$2] = $3; next }
+		($2 in name) { print name[$2], $2 }' \
+		| while read -r tag commit; do
+			git -C "$SCANX_HOME" show "$commit:bin/scanx" 2>/dev/null \
+				| grep -qx '# scanx-follows-releases: 1' || continue
+			echo "$tag $commit"
+			break
+		done
 }
 
 self_update() {
@@ -281,6 +277,10 @@ self_update() {
 		return 0
 	fi
 	branch=$(git -C "$SCANX_HOME" branch --show-current 2>/dev/null || true)
+	case ${SCANX_FOLLOW:-releases} in
+		releases | branch) ;;
+		*) echo "   scanx: SCANX_FOLLOW='$SCANX_FOLLOW' is neither releases nor branch; following releases" >&2 ;;
+	esac
 	if [ "${SCANX_FOLLOW:-releases}" = "branch" ] || { [ -n "$branch" ] && [ "$branch" != "main" ]; }; then
 		follow_branch "$@"
 	else
@@ -327,12 +327,19 @@ follow_releases() {
 			echo "   scanx: up to date (${release%% *}, checked $since min ago)" >&2
 			return 0
 		fi
+		if [ -z "$release" ] && [ -z "$branch" ]; then
+			echo "   scanx: no release includes $(short HEAD) (checked $since min ago), not updated" >&2
+			return 0
+		fi
 	fi
 	if ! scanx_fetch --no-tags --prune "$remote" \
 		"+refs/heads/main:$main_ref" "+refs/tags/v*:refs/scanx/tags/v*"; then
 		echo "   scanx: could not reach $remote, continuing with $(short HEAD)" >&2
+		update_failed=1
 		return 0
 	fi
+	# follow_branch below need not fetch again.
+	fetched=1
 	release=$(newest_release "$main_ref" "$floor")
 	if [ -z "$release" ]; then
 		if [ "$branch" = "main" ]; then
@@ -388,8 +395,9 @@ follow_branch() {
 			return 0
 		fi
 	fi
-	if ! scanx_fetch; then
+	if [ "${fetched:-0}" != "1" ] && ! scanx_fetch; then
 		echo "   scanx: could not reach $upstream, continuing with $(short HEAD)" >&2
+		update_failed=1
 		return 0
 	fi
 	before=$(git -C "$SCANX_HOME" rev-parse HEAD)
@@ -687,6 +695,7 @@ case $cmd in
 		SCANX_NO_UPDATE=0
 		self_update update
 		version >&2
+		[ "${update_failed:-0}" = "0" ] || exit 1
 		exit 0
 		;;
 	version | --version | -V)
