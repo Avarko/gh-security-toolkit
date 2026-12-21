@@ -137,12 +137,14 @@ jobs:
       #
       # Accepted:
       #   artipacked in release.yml: the release job's checkout keeps its
-      #   token to push the tags, and uploads no artifact.
+      #   token to push the tags, and uploads no artifact. Low as reported
+      #   here, online (checkout v6 and later); offline zizmor cannot tell
+      #   the version and says medium.
       - name: Fail on findings not accepted
         env:
           GH_TOKEN: ${{ github.token }}
           ACCEPTED: |
-            artipacked .github/workflows/release.yml Medium
+            artipacked .github/workflows/release.yml Low
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/zizmor/zizmor" --format json --no-progress --no-exit-codes --strict-collection . > "$RUNNER_TEMP/zizmor.json"
