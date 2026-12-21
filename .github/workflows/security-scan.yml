@@ -74,7 +74,12 @@ on:
         required: false
         default: "pages"
       runner:
-        description: "Runner label for the scan job, for example ubuntu-24.04-arm to scan an arm64 image natively. The other jobs run on ubuntu-24.04."
+        description: "Runner label for the build job, for example ubuntu-24.04-arm to scan an arm64 image natively, or ubuntu-24.04-firewall for GitHub's egress firewall (technical preview; see the README). The other jobs run on support-runner."
+        type: string
+        required: false
+        default: "ubuntu-24.04"
+      support-runner:
+        description: "Runner label for the jobs other than build: history, deploy and cleanup. Set it, and runner, to ubuntu-24.04-firewall to put every job behind GitHub's egress firewall (technical preview; see the README)."
         type: string
         required: false
         default: "ubuntu-24.04"
@@ -97,8 +102,9 @@ jobs:
   history:
     name: Previous site data
     if: inputs.publish == 'pages'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.support-runner }}
     permissions:
+      contents: read
       actions: read
       pages: read
     outputs:
@@ -374,8 +380,9 @@ jobs:
     name: Deploy to GitHub Pages
     needs: build
     if: inputs.publish == 'pages'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.support-runner }}
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
@@ -394,8 +401,9 @@ jobs:
     name: Remove older site data
     needs: [build, deploy]
     if: inputs.publish == 'pages'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.support-runner }}
     permissions:
+      contents: read
       actions: write
     steps:
       # Only copies older than this run's, so a run that finished first
