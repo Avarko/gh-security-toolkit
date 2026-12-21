@@ -4,7 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       docker-image-tag:
-        description: 'Release tag (e.g., v1.2.3)'
+        # From main: any tag, main included. From any other branch: dev-<name>
+        # only; the "Check the image tag" step refuses anything else.
+        description: 'Image tag: main from the main branch; dev-<name> from other branches'
         required: true
         default: 'manual-latest'
 
@@ -45,6 +47,39 @@ jobs:
       helper_version: ${{ steps.db-helper.outputs.helper_version }}
       binaries_sha256: ${{ steps.handoff.outputs.sha256 }}
     steps:
+      # Anyone with write access can dispatch this workflow from any branch,
+      # and the tag is a free input. Without this check a branch build could
+      # push main (what the legacy Makefile include and anyone pulling by tag
+      # run), latest, manual-latest or a v3.x.y-looking tag. From a branch
+      # other than main only dev-<name> tags are allowed, which nothing pulls.
+      # latest is already gated on the default branch by the merge job. The
+      # sha-<commit> tag every build gets is harmless: it names the commit.
+      # First, before anything is downloaded, so a refused run costs nothing.
+      - name: Check the image tag
+        env:
+          TAG: ${{ github.event.inputs.docker-image-tag }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s\n' "$TAG" | grep -Eqx '[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'; then
+            echo "::error::'$TAG' is not a valid image tag."
+            exit 1
+          fi
+          case "$TAG" in
+            sha-*)
+              echo "::error::sha-<commit> tags are set by the build itself; choose another tag."
+              exit 1 ;;
+          esac
+          if [ "$REF" != "refs/heads/main" ]; then
+            case "$TAG" in
+              dev-?*) ;;
+              *)
+                echo "::error::From $REF only dev-<name> tags may be pushed; '$TAG' can be pushed only from main."
+                exit 1 ;;
+            esac
+          fi
+          echo "Tag '$TAG' from $REF: allowed."
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
