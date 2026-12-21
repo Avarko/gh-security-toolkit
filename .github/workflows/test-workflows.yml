@@ -161,7 +161,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: ./.github/workflows/scan.yml
+    uses: $/.github/workflows/scan.yml
     with:
       channel: selftest-${{ matrix.arch }}
       runner: ${{ matrix.runner }}
@@ -178,7 +178,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: ./.github/workflows/scan.yml
+    uses: $/.github/workflows/scan.yml
     with:
       fs-artifact: broken-amd64
       scanners: semgrep
@@ -288,7 +288,7 @@ jobs:
       actions: write
       pages: write
       id-token: write
-    uses: ./.github/workflows/security-scan.yml
+    uses: $/.github/workflows/security-scan.yml
     with:
       channel: selftest
       fs-artifact: fixture-amd64
@@ -365,7 +365,7 @@ jobs:
       actions: write
       pages: write
       id-token: write
-    uses: ./.github/workflows/test-reports.yml
+    uses: $/.github/workflows/test-reports.yml
     with:
       channel: selftest
       reports-artifact: reports-amd64
@@ -402,7 +402,7 @@ jobs:
     name: secret-scan.yml
     permissions:
       contents: read
-    uses: ./.github/workflows/secret-scan.yml
+    uses: $/.github/workflows/secret-scan.yml
     with:
       scan-type: filesystem
       fail-on-findings: false

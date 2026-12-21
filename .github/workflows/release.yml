@@ -46,13 +46,13 @@ jobs:
       actions: write
       pages: write
       id-token: write
-    uses: ./.github/workflows/test-workflows.yml
+    uses: $/.github/workflows/test-workflows.yml
 
   test-findings:
     if: github.repository == 'Avarko/gh-security-toolkit' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
-    uses: ./.github/workflows/test-findings.yml
+    uses: $/.github/workflows/test-findings.yml
 
   release:
     name: Release v${{ inputs.version }}
@@ -67,11 +67,12 @@ jobs:
       attestations: read   # checking the image came from this repository's build
     steps:
       # Credentials are kept: this job pushes the tags. Nothing it runs comes
-      # from outside this repository except the pinned login action.
+      # from outside this repository except the pinned login action, and it
+      # uploads no artifact for them to persist into.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
-          fetch-tags: true
+          fetch-tags: true  # zizmor: ignore[artipacked] (pushes the release tags)
 
       - name: Check the version
         id: version
