@@ -1,0 +1,8 @@
+# Trivy configuration for scans of this repository (scanx scan here).
+#
+# Development dependencies are scanned too: Trivy leaves them out by default,
+# and the dashboard's build and dev tools (Vite, Vitest) run on developers'
+# machines and in CI. A critical in the Vite dev server went unreported by
+# every scan here until Dependabot showed it.
+pkg:
+  include-dev-deps: true
