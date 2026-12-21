@@ -5,7 +5,7 @@ inputs:
   node-version:
     description: 'Node.js version to use'
     required: false
-    default: '24'
+    default: '>=26.15.1'
 
 outputs:
   artifact-name:
@@ -37,7 +37,7 @@ runs:
       working-directory: ${{ steps.source.outputs.path }}
       run: |
         set -euo pipefail
-        npm ci
+        npm ci --engine-strict
 
     - name: Build dashboard
       shell: bash

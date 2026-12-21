@@ -132,7 +132,7 @@ runs:
       # failed for this.
       continue-on-error: true
       with:
-        node-version: '24'
+        node-version: '>=26.15.1'
 
     - name: Build Dashboard
       shell: bash
@@ -145,7 +145,7 @@ runs:
         rm -rf "$src"
         cp -R "${GITHUB_ACTION_PATH}/../../../dashboard" "$src"
         cd "$src"
-        npm ci
+        npm ci --engine-strict
         npm run build
         mkdir -p "${STEP_TEMP_DASHBOARD_BUILD}"
         cp -R dist/. "${STEP_TEMP_DASHBOARD_BUILD}/"
