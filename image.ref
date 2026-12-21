@@ -4,7 +4,7 @@
 # tested by hand; .github/workflows/release.yml then tags that commit. The
 # action refuses a tag here: a pinned release must not change its scanner.
 #
-# Built from d67dee6 (2026-12-11): trivy v0.77.0, semgrep v1.185.0,
-# trivy-db-helper helper-v1.4.0, TruffleHog v3.99.9 (unpacked), cosign v3.1.6,
-# crane v0.22.1 (go1.27.5), Wolfi packages locked 2026-12-02.
-ghcr.io/avarko/gh-security-toolkit@sha256:68cc7e5eeb042662adb70315e95036e918ec5063d16db1a471954ed9e7993301
+# Built from a05d2d9 (2026-12-21): trivy v0.77.0, semgrep v1.185.0,
+# trivy-db-helper helper-v1.4.1, TruffleHog v3.100.2 (unpacked), cosign v3.1.7,
+# crane v0.22.1 (go1.27.5), zizmor v1.33.1, Wolfi packages locked 2026-12-21.
+ghcr.io/avarko/gh-security-toolkit@sha256:0184301ea374b22c23937ddf3b237ceb9d70e8854b6be596cfc29d24cfe28ecd
