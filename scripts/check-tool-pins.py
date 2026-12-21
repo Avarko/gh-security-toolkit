@@ -80,6 +80,9 @@ def main() -> int:
     for name, repo in BUILD_PINS.items():
         pins.append((name, repo, pinned(build, rf"^\s*ver_{name}=(v[\d.]+)\s*$", name),
                      BUILD.relative_to(ROOT)))
+    pins.append(("zizmor", "zizmorcore/zizmor",
+                 pinned(SELF_CHECKS.read_text(), r"^\s*ver_zizmor=(v[\d.]+)\s*$", "zizmor"),
+                 SELF_CHECKS.relative_to(ROOT)))
     pins.append(("semgrep", "semgrep/semgrep",
                  "v" + pinned(SEMGREP_LOCK.read_text(), r"^semgrep==([\d.]+)$", "semgrep"),
                  SEMGREP_LOCK.relative_to(ROOT)))

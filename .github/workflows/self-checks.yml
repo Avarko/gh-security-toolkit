@@ -28,6 +28,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: "No expressions inside run: bodies"
         run: python3 scripts/check-no-expressions-in-run.py
@@ -42,10 +44,9 @@ jobs:
       # Resolves each pin's "# v1.2.3" against the tag it names, which nothing
       # was doing: the comment is the only part of a pin a reader understands,
       # and an upload-artifact spent three majors wearing the wrong one before
-      # review caught it. It asks over git, which needs no token of its own:
-      # locally the requests are anonymous, and here the ls-remote calls carry
-      # the token checkout includes into the workspace's git config (the
-      # date-comment fetches, run in a scratch repository, stay anonymous).
+      # review caught it. It asks over git, anonymously, here as locally: the
+      # checkout above keeps no token in the workspace (persist-credentials:
+      # false), and the actions it resolves are public.
       - name: Third-party pins say what they are
         run: python3 scripts/check-action-pins.py
 
@@ -80,6 +81,46 @@ jobs:
             python3 -c "import sys, yaml; yaml.safe_load(open(sys.argv[1]))" "$f"
           done
           echo "All workflow files parse."
+
+  # zizmor audits the workflows themselves: template injection, dangerous
+  # triggers, excessive permissions, credentials left for artifacts, cache
+  # poisoning, and, with the token, commits that are not on the action's own
+  # repository (impostor commits), refs that name both a tag and a branch,
+  # and actions with known advisories. The checks above cover a few of these
+  # by hand; this covers the rest. A finding fails the job; an accepted one
+  # is ignored inline with its reason (# zizmor: ignore[<audit>]).
+  zizmor:
+    name: Workflow audit (zizmor)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Pinned by version and sha256, like the image's tools (AGENTS.md,
+      # "Pinned components"). v1.33.1: Cargo.lock at the tag has no known
+      # vulnerability (Trivy, 2026-12-21); the release binaries carry GitHub's
+      # release attestation.
+      - name: Install zizmor
+        run: |
+          set -euo pipefail
+          ver_zizmor=v1.33.1
+          sha_zizmor_amd64=3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
+          tarball="$RUNNER_TEMP/zizmor.tar.gz"
+          curl -fsSL -o "$tarball" "https://github.com/zizmorcore/zizmor/releases/download/${ver_zizmor}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${sha_zizmor_amd64}  ${tarball}" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/zizmor"
+          tar -xzf "$tarball" -C "$RUNNER_TEMP/zizmor" zizmor
+          "$RUNNER_TEMP/zizmor/zizmor" --version
+
+      - name: Audit the workflows
+        env:
+          # The online audits (impostor-commit, ref-confusion,
+          # known-vulnerable-actions) read public repositories with it.
+          GH_TOKEN: ${{ github.token }}
+        run: '"$RUNNER_TEMP/zizmor/zizmor" --format github --no-progress .'
 
   dashboard:
     name: Dashboard
@@ -124,6 +165,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       # Scanned with Trivy directly rather than through the toolkit image,
       # so a vulnerability in the toolkit cannot suppress its own report.
