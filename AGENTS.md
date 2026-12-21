@@ -257,6 +257,8 @@ jobs:
 ```
 ┌──────────────────────────────────────────────────────────────────┐
 │ history  (actions: read, pages: read) -- inline gh api only       │
+│          (every job also has contents: read, for the egress       │
+│          firewall's policy file)                                  │
 │   refuse public Pages; find newest site-data artifact; download   │
 │   it (run-id + artifact-ids); re-upload in this run               │
 ├──────────────────────────────────────────────────────────────────┤
@@ -276,11 +278,11 @@ jobs:
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-scan.yml has `baseline` (actions: read; runs only
+scan.yml has `baseline` (actions: read, contents: read; runs only
 `lib/findings/fetch-baseline.sh` from the pinned commit), `scan`
 (contents: read; scan.sh, optional TruffleHog, `lib/findings/run.sh`, results
 artifact, optional `security-findings-<channel>` baseline upload) and `notify`
-(no permissions; Slack secret only).
+(contents: read only; Slack secret only).
 
 ### 3. Why not composite actions (v2)
 

@@ -763,8 +763,11 @@ Every job of these workflows can run on it: set `runner` and `support-runner`
 asks for `contents: read`, because the firewall reads its policy with the
 job's token and, without it, applies none and says nothing.
 
-The policy is `.github/egress-firewall.yaml` in your repository, read from the
-ref the run started from. GitHub's own hosts (`github.com`, `codeload`,
+The policy is a file `.github/egress-firewall.yaml`, read from the same ref
+Actions resolves the workflow from. For a called workflow, the firewall's
+documentation does not yet say whether that is your repository or the
+toolkit's (which has none); until that is tested, keep the policy in your
+repository. GitHub's own hosts (`github.com`, `codeload`,
 `*.actions.githubusercontent.com`, Actions storage) are allowed by default.
 What the toolkit needs besides, measured with `test-workflows.yml` on the
 firewall runner in log mode and then passing in enforce mode:
