@@ -71,6 +71,13 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: "TEST ONLY: the firewall blocks a host not on the allow list"
+        if: matrix.arch == 'amd64'
+        run: |
+          if curl -fsS --max-time 20 -o /dev/null https://example.com/; then
+            echo "::error::example.com was reachable: no enforce policy applied"; exit 1
+          fi
+          echo "blocked, as expected"
       - name: Write a project with known findings
         run: |
           set -euo pipefail

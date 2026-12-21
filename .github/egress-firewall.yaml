@@ -1,3 +1,20 @@
-# Test branch only: log every outbound request of test-workflows on the
-# firewall runner, to build the toolkit's allow list.
-mode: log
+# Test branch only: enforce, with what the log-mode run measured.
+mode: enforce
+allow:
+  # GitHub API: gh in the baseline/history/cleanup jobs, setup-node's index
+  - api.github.com
+  # Scanner image, vulnerability databases and the database helper
+  - ghcr.io
+  - pkg-containers.githubusercontent.com
+  # cosign's Sigstore trust root (database signatures)
+  - tuf-repo-cdn.sigstore.dev
+  # Semgrep registry rulesets (p/...)
+  - semgrep.dev
+  # Pages build: setup-node and jbang downloads, npm ci, jbang's Maven deps
+  - release-assets.githubusercontent.com
+  - registry.npmjs.org
+  - repo1.maven.org
+  # Test fixture only: the alpine base image from Docker Hub
+  - registry-1.docker.io
+  - auth.docker.io
+  - production.cloudfront.docker.com
