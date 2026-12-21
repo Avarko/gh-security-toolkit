@@ -34,8 +34,7 @@ updates:
       actions:
         patterns:
           - "*"
-    ignore:
-      # The toolkit's workflows call each other only by local path
+    # No ignore rules. The toolkit's workflows call each other only by local path
       # ($/.github/workflows/...); scripts/check-no-actions.py fails the
       # build on a reference by name. Nothing for Dependabot to move.
 
