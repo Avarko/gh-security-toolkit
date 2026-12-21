@@ -34,15 +34,13 @@ CVE-2026-59951 exp:2027-01-15
 
 # klauspost/compress (GHSA-fpmh-frq8-7rj8): a crafted two-block zstd frame
 # makes the decoder panic instead of returning an error. Fixed in v1.20.2.
-# In the image it remains in cosign v3.1.6 (compress v1.20.1) and crane
-# v0.22.1 (v1.19.2). cosign v3.1.7 (2026-12-17) has v1.20.3 and fixes it
-# (not taken yet, see Go's December release below); crane has no fixed one;
-# Trivy's own copy is fixed by v0.77.0. The effect is a crash, not code
-# execution, and neither tool decodes zstd on the toolkit's paths: cosign
-# verifies signatures and bundles (JSON), and crane is used for ls,
+# In the image it remains in crane v0.22.1 (v1.19.2), which has no fixed
+# release; cosign v3.1.7 (compress v1.20.3) and Trivy v0.77.0 have fixed
+# copies. The effect is a crash, not code execution, and crane does not
+# decode zstd on the toolkit's paths: it is used for ls,
 # manifest, digest and blob (raw bytes, gunzipped by tar). It expires so the
-# entry comes back once either tool has had time to ship a fix.
-# The ID is ignored in every binary, not only these two. TruffleHog is the
+# entry comes back once crane has had time to ship a fix.
+# The ID is ignored in every binary, not only crane. TruffleHog is the
 # one that does decode zstd from untrusted input (archives in a scanned
 # repository); v3.100.2 has compress v1.20.5, but a TruffleHog bump before
 # this expires must be checked for it by hand, as the self-check will not.
@@ -54,11 +52,9 @@ CVE-2026-116591 exp:2027-01-15
 # and x/net, fixed
 # in go1.27.5 and x/net v0.64.0. Trivy v0.77.0 (go1.27.4, x/net v0.62.0) is
 # the newest release; Trivy's main already has x/net v0.64.0, so the next
-# release should carry both. cosign v3.1.6 has go1.27.3 and x/net v0.62.0;
-# v3.1.7, out the day these were published, takes x/net v0.64.0 (and
+# release should carry both. cosign v3.1.7 takes x/net v0.64.0 (and
 # compress v1.20.3, see above) but is still built with go1.27.3, so it keeps
-# the stdlib ones; it waits for the check against every verify the toolkit
-# runs that cosign's pin asks for. TruffleHog v3.100.2 and trivy-db-helper
+# the stdlib ones. TruffleHog v3.100.2 and trivy-db-helper
 # helper-v1.4.1 are built with go1.27.5 and need none of this, but the IDs
 # are ignored in every binary: the self-check no longer shows whether those
 # two (or crane) carry them, so a rebuilt image is checked by hand with
