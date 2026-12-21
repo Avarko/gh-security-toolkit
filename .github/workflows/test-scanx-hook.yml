@@ -12,6 +12,7 @@ on:
       - bin/scanx
       - libexec/**
       - Makefile.scanners
+      - image.ref
       - .github/workflows/test-scanx-hook.yml
       - .github/workflows/scripts/test-scanx-hook.sh
   push:
@@ -20,6 +21,7 @@ on:
       - bin/scanx
       - libexec/**
       - Makefile.scanners
+      - image.ref
       - .github/workflows/test-scanx-hook.yml
       - .github/workflows/scripts/test-scanx-hook.sh
   workflow_dispatch:
