@@ -8,7 +8,10 @@ AWS_DEFAULT_REGION = "us-east-1"
 
 [tools]
 java = "temurin-21"
-node = "24"
+# Exact, because mise takes no range: dashboard/package.json and the
+# workflows' setup-node ask for >=26.15.1, the first 26.x without
+# CVE-2026-143945 (JSON.parse). Move it up with them, never below that.
+node = "26.15.1"
 jbang = "latest"
 # AWS CLI for LocalStack S3 operations
 awscli = "latest"
