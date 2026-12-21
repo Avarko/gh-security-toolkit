@@ -61,12 +61,13 @@ warns when the directory is not on `PATH`; `uninstall.sh` removes the link.
 ### Commands
 
 ```bash
-scanx scan                          # trivy fs + trivy config + semgrep
+scanx scan                          # trivy fs + trivy config + semgrep + zizmor
 scanx scan trivy fs                 # dependencies and secrets in the working tree
 scanx scan trivy config             # IaC misconfigurations
 scanx scan trivy img my-app:local   # a local Docker image
 scanx scan trivy artifact build/libs/app.jar
 scanx scan semgrep                  # SAST; needs network for semgrep.dev rulesets
+scanx scan zizmor                   # GitHub Actions workflows (zizmor, offline audits)
 scanx scan trufflehog               # secrets in the working tree (TruffleHog)
 scanx scan trufflehog staged        # secrets in what the next commit would add
 

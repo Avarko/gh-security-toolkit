@@ -347,7 +347,7 @@ __GHST_IMAGE_CONFIRMED := $(HOME)/.cache/gh-security-toolkit/.image-confirmed-$(
 # trufflehog, cosign, crane, the database helper and semgrep.
 __GHST_IMAGE_INFO := $(dir $(__GHST_IMAGE_STAMP)).image-info-v1-$(subst @,_,$(subst :,_,$(subst /,_,$(__GHST_IMAGE))))-$(__GHST_RUN_ID)
 __GHST_IMAGE_INFO_LABEL = {{with index .Config.Labels "$(1)"}}{{.}}{{end}}
-__GHST_IMAGE_INFO_FORMAT := '{{.ID}}|{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}|$(call __GHST_IMAGE_INFO_LABEL,org.opencontainers.image.revision)|$(call __GHST_IMAGE_INFO_LABEL,org.opencontainers.image.created)|{{.Created}}|$(call __GHST_IMAGE_INFO_LABEL,fi.evolver.ghst.trivy.version)|$(call __GHST_IMAGE_INFO_LABEL,fi.evolver.ghst.trufflehog.version)|$(call __GHST_IMAGE_INFO_LABEL,fi.evolver.ghst.cosign.version)|$(call __GHST_IMAGE_INFO_LABEL,fi.evolver.ghst.crane.version)|$(call __GHST_IMAGE_INFO_LABEL,fi.evolver.ghst.trivy-db-helper.version)|$(call __GHST_IMAGE_INFO_LABEL,fi.evolver.ghst.semgrep.version)'
+__GHST_IMAGE_INFO_FORMAT := '{{.ID}}|{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}|$(call __GHST_IMAGE_INFO_LABEL,org.opencontainers.image.revision)|$(call __GHST_IMAGE_INFO_LABEL,org.opencontainers.image.created)|{{.Created}}|$(call __GHST_IMAGE_INFO_LABEL,fi.evolver.ghst.trivy.version)|$(call __GHST_IMAGE_INFO_LABEL,fi.evolver.ghst.trufflehog.version)|$(call __GHST_IMAGE_INFO_LABEL,fi.evolver.ghst.cosign.version)|$(call __GHST_IMAGE_INFO_LABEL,fi.evolver.ghst.crane.version)|$(call __GHST_IMAGE_INFO_LABEL,fi.evolver.ghst.trivy-db-helper.version)|$(call __GHST_IMAGE_INFO_LABEL,fi.evolver.ghst.semgrep.version)|$(call __GHST_IMAGE_INFO_LABEL,fi.evolver.ghst.zizmor.version)'
 
 # A shell command: records the file, failing when the image is not there.
 __GHST_IMAGE_RECORD = { __ghst_info=$$($(__GHST_DOCKER_CMD) image inspect $(__GHST_IMAGE) --format $(__GHST_IMAGE_INFO_FORMAT) 2>/dev/null) \
@@ -775,11 +775,13 @@ __ghst-provenance: __ghst-db-ensure $(if $(__GHST_FLOOR_PASSED),,__ghst-self-che
 			crane_ver=$$(field 9); \
 			helper_ver=$$(field 10); \
 			semgrep_ver=$$(field 11); \
+			zizmor_ver=$$(field 12); \
 			echo "    digest      $${digest:-unknown}" >&2; \
 			echo "    revision    $${revision:-unknown}" >&2; \
 			echo "    trivy       $${trivy_ver:-unknown}" >&2; \
 			echo "    trufflehog  $${th_ver:-unknown}" >&2; \
 			echo "    semgrep     $${semgrep_ver:-unknown}" >&2; \
+			echo "    zizmor      $${zizmor_ver:-unknown}" >&2; \
 			echo "    cosign      $${cosign_ver:-unknown}" >&2; \
 			echo "    crane       $${crane_ver:-unknown}" >&2; \
 			echo "    db helper   $${helper_ver:-unknown}" >&2; \
@@ -1369,10 +1371,70 @@ sec/scan/trufflehog/staged: $(__GHST_SEMGREP_PREREQ) # Scan staged changes for s
 	$(__GHST_TRUFFLEHOG) staged
 
 # ============================================================================
+# zizmor (GitHub Actions workflows)
+# ============================================================================
+
+# zizmor audits the repository's GitHub Actions workflows, action definitions
+# and Dependabot configuration: template injection, dangerous triggers,
+# excessive permissions, credentials left in the workspace for an artifact to
+# carry off, cache poisoning, unpinned actions. It reads .github/zizmor.yml
+# (or zizmor.yml) from the repository and honours `# zizmor: ignore[<audit>]`
+# comments, as it does anywhere else.
+#
+# Offline, like every scan here except Semgrep's ruleset fetch: --offline
+# and --network=none. The audits that need GitHub's API (impostor commits,
+# ref confusion, actions with published advisories) are therefore not run;
+# zizmor run in CI with a token does them.
+#
+# Twice, a second or two each: once for the text report, once for the JSON
+# next to the others in $(__GHST_REPORT_DIR), because zizmor writes one format
+# per run. The JSON is its stdout, redirected here, so nothing in the
+# container is writable but its /tmp. Findings do not fail the scan, as with
+# Semgrep (--no-exit-codes); an error does. A directory with nothing to audit
+# is skipped rather than failed, since zizmor refuses to run on no inputs.
+#
+# An image published before zizmor was added has no zizmor label; the scan is
+# then skipped with a note rather than failed, so that `scanx scan` keeps
+# working on such an image until the next image check replaces it. The label
+# is read from the local image, not from what the image check recorded, which
+# an older scanx may have recorded without it.
+ZIZMOR_IMAGE ?= $(__GHST_IMAGE)
+__GHST_ZIZMOR_REPORT = $(__GHST_REPORT_OUT)/zizmor.json
+__GHST_ZIZMOR_DOCKER_OPTS = --rm --network=none $(__GHST_HARDEN_OPTS) $(__GHST_USER_OPTS) \
+	$(if $(__GHST_PLATFORM),--platform=$(__GHST_PLATFORM),) $(__GHST_RUN_LABEL) \
+	-v $(PWD):/workspace:ro -w /workspace
+__GHST_ZIZMOR_ARGS = --offline --no-progress --no-exit-codes --color=never
+
+.PHONY: sec/scan/zizmor
+sec/scan/zizmor: $(__GHST_SEMGREP_PREREQ) # Audit GitHub Actions workflows with zizmor (uses .github/zizmor.yml)
+	@zizmor_ver=$$($(__GHST_DOCKER_CMD) image inspect $(ZIZMOR_IMAGE) \
+		--format '{{with index .Config.Labels "fi.evolver.ghst.zizmor.version"}}{{.}}{{end}}' 2>/dev/null); \
+	if [ -z "$$zizmor_ver" ]; then \
+		echo "⏭️  Skipping zizmor: $(ZIZMOR_IMAGE) predates it. An image published since has it." >&2; \
+		exit 0; \
+	fi; \
+	if [ ! -d .github/workflows ] && [ ! -e .github/dependabot.yml ] && [ ! -e .github/dependabot.yaml ] \
+		&& [ -z "$$(find . -name node_modules -prune -o -name .git -prune -o \( -name action.yml -o -name action.yaml \) -print 2>/dev/null | head -n 1)" ]; then \
+		echo "⏭️  Skipping zizmor: no workflows, action definitions or Dependabot configuration here." >&2; \
+		exit 0; \
+	fi; \
+	echo "🔍 Auditing GitHub Actions with zizmor $$zizmor_ver (offline audits)..." >&2; \
+	{ $(__GHST_REPORT_PREPARE) && rm -f $(__GHST_ZIZMOR_REPORT); } || exit 2; \
+	$(__GHST_DOCKER_CMD) run $(__GHST_ZIZMOR_DOCKER_OPTS) $(ZIZMOR_IMAGE) \
+		zizmor $(__GHST_ZIZMOR_ARGS) --format plain . || exit 2; \
+	if ! $(__GHST_DOCKER_CMD) run $(__GHST_ZIZMOR_DOCKER_OPTS) $(ZIZMOR_IMAGE) \
+		zizmor $(__GHST_ZIZMOR_ARGS) --quiet --format json . > $(__GHST_ZIZMOR_REPORT).tmp; then \
+		rm -f $(__GHST_ZIZMOR_REPORT).tmp; \
+		exit 2; \
+	fi; \
+	mv $(__GHST_ZIZMOR_REPORT).tmp $(__GHST_ZIZMOR_REPORT); \
+	echo "📄 Full JSON report: $(__GHST_ZIZMOR_REPORT)" >&2
+
+# ============================================================================
 # Combined Scans
 # ============================================================================
 
-# The three scans run side by side, each in a make of its own with its output
+# The scans run side by side, each in a make of its own with its output
 # held back, and what each printed is shown once it has finished and every
 # scan before it has been shown: always in this order, never interleaved.
 # Semgrep alone takes longer than both Trivy scans together, and run one after
@@ -1402,11 +1464,11 @@ sec/scan/trufflehog/staged: $(__GHST_SEMGREP_PREREQ) # Scan staged changes for s
 # stopped here: the makes, which pass it on to their recipes, and the
 # containers, found by this run's label. The docker client of a container
 # that is gone exits by itself.
-__GHST_FULL_SCANS := sec/scan/trivy/fs sec/scan/trivy/config sec/scan/semgrep
+__GHST_FULL_SCANS := sec/scan/trivy/fs sec/scan/trivy/config sec/scan/semgrep sec/scan/zizmor
 GHST_SCAN_PARALLEL ?= 1
 
 .PHONY: sec/scan
-sec/scan: __ghst-freshness-floor ## Full scan. Subcommands: sec/scan/[trivy/fs,trivy/config,trivy/artifact ARTIFACT=<path>,trivy/img IMAGE=<Docker img tag>,/semgrep,/clean,/help]. Databases: sec/db/[update,status,clean].
+sec/scan: __ghst-freshness-floor ## Full scan. Subcommands: sec/scan/[trivy/fs,trivy/config,trivy/artifact ARTIFACT=<path>,trivy/img IMAGE=<Docker img tag>,/semgrep,/zizmor,/clean,/help]. Databases: sec/db/[update,status,clean].
 	@if ! $(MAKE) $(__GHST_SUBMAKE_ARGS) __GHST_FLOOR_PASSED=1 __ghst-provenance; then \
 		echo "⚠️  The Trivy scans cannot run (see above); running Semgrep on its own." >&2; \
 		$(MAKE) $(__GHST_SUBMAKE_ARGS) __GHST_SCAN_PREPARED=1 sec/scan/semgrep; \

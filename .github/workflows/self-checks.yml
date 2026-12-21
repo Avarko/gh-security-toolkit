@@ -99,10 +99,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # Pinned by version and sha256, like the image's tools (AGENTS.md,
-      # "Pinned components"). v1.33.1: Cargo.lock at the tag has no known
-      # vulnerability (Trivy, 2026-12-21); the release binaries carry GitHub's
-      # release attestation.
+      # The image's zizmor, by the same version and sha256 (the image build
+      # has the reasons); check-tool-pins.py fails when the two differ.
       - name: Install zizmor
         run: |
           set -euo pipefail

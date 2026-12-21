@@ -22,6 +22,7 @@ COPY verified-binaries/linux-${TARGETARCH}/trufflehog      /usr/local/bin/truffl
 COPY verified-binaries/linux-${TARGETARCH}/cosign          /usr/local/bin/cosign
 COPY verified-binaries/linux-${TARGETARCH}/crane           /usr/local/bin/crane
 COPY verified-binaries/linux-${TARGETARCH}/trivy-db-helper /usr/local/bin/trivy-db-helper
+COPY verified-binaries/linux-${TARGETARCH}/zizmor          /usr/local/bin/zizmor
 
 # Semgrep: its Python packages, installed by CI from PyPI wheels whose hashes
 # cli/semgrep/requirements.txt fixes, and its two commands. `semgrep` runs
@@ -78,12 +79,14 @@ ARG COSIGN_VER
 ARG CRANE_VER
 ARG HELPER_VER
 ARG SEMGREP_VER
+ARG ZIZMOR_VER
 LABEL fi.evolver.ghst.trivy.version="${TRIVY_VER}" \
       fi.evolver.ghst.trufflehog.version="${TRUFFLEHOG_VER}" \
       fi.evolver.ghst.cosign.version="${COSIGN_VER}" \
       fi.evolver.ghst.crane.version="${CRANE_VER}" \
       fi.evolver.ghst.trivy-db-helper.version="${HELPER_VER}" \
-      fi.evolver.ghst.semgrep.version="${SEMGREP_VER}"
+      fi.evolver.ghst.semgrep.version="${SEMGREP_VER}" \
+      fi.evolver.ghst.zizmor.version="${ZIZMOR_VER}"
 
 # The base already runs as ghst (uid 10001) in /workspace; stated again so
 # nobody has to open apko.yaml to find out.
