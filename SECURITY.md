@@ -11,7 +11,7 @@ scanner, because it is believed.
 ## Reporting a vulnerability
 
 Report privately to the maintainers rather than opening a public issue. Include
-the affected component (action, workflow, image, dashboard or database
+the affected component (workflow, image, dashboard or database
 pipeline), what an attacker controls, and what they gain.
 
 ---
@@ -22,21 +22,91 @@ The toolkit has four parts, and they have different attackers:
 
 | Component | Runs where | Attacker of interest |
 |---|---|---|
-| Composite actions (`actions/**`) | The consumer's GitHub Actions runner, with the consumer's `GITHUB_TOKEN` | Anyone who can influence a value the consumer wires into an action input -- on a public repository, anyone who can open a pull request |
+| Reusable workflows (`.github/workflows/{scan,security-scan,test-reports,secret-scan,manage-artifacts,clean-artifacts}.yml`, and `lib/**` they run) | The consumer's GitHub Actions runners, in jobs of their own, with the permissions each job names under the caller's ceiling | Anyone who can influence a value the consumer wires into a workflow input -- on a public repository, anyone who can open a pull request -- and anyone who can put content in what is scanned |
 | Scanner image (`ghcr.io/avarko/gh-security-toolkit`) | The consumer's runner and developer machines | Anyone who can push to the registry, or upstream of a bundled binary |
 | Vulnerability databases (`ghcr.io/avarko/trivy-incremental-dbs`) | Pulled by every scan | Anyone who can push to that registry |
 | Dashboard (`dashboard/`) | A static site read by humans | Anyone who can write scan output into the published data root |
 
 Two consequences shape everything below.
 
-**The actions are a library, so they cannot assume a careful caller.** A
-consumer decides what to pass as `channel`, `head` or `artifact_name`. Some of
+**The workflows are a library, so they cannot assume a careful caller.** A
+consumer decides what to pass as `channel`, `base` or `image-ref`. Some of
 those values will come from event data, because that is the obvious way to wire
-a CI integration. An action that is only safe when its caller is careful is not
-safe.
+a CI integration. A workflow that is only safe when its caller is careful is
+not safe.
 
 **The vulnerability database decides every verdict.** A doctored database does
 not produce a wrong-looking answer. It produces a clean one.
+
+---
+
+## Trust model
+
+From v3 the toolkit runs in CI **only as reusable workflows**. There is no
+composite action in the repository, and `scripts/check-no-actions.py` fails
+the build if one appears.
+
+**Why not composite actions.** A composite action's steps run inside the
+caller's job, and a step has everything the job has: the `GITHUB_TOKEN` with
+all of the job's permissions, `id-token: write` (and with it whatever cloud
+role trusts the repository), credentials an earlier step exported into the
+environment (`configure-aws-credentials` does), registry and package-manager
+logins on disk. GitHub Actions has no per-step permissions; the job is the
+only isolation boundary. Up to v2 the toolkit's scanners -- third-party
+binaries parsing untrusted input -- ran in callers' build and deploy jobs with
+exactly that reach. v2 moved to composite actions from an earlier reusable
+workflow for convenience (no artifact hand-over), not for any security reason.
+
+Keeping them "internal" was not possible either: a public repository cannot
+restrict who calls an `action.yml` it contains. So they are gone.
+
+**What a reusable workflow gives.** It runs as jobs of its own, on fresh
+runners. The caller's `permissions:` on the calling job is a ceiling the
+workflow can only lower; secrets arrive only when named (the documentation
+never uses `secrets: inherit`); nothing from the caller's other jobs crosses
+over except the artifacts it uploads. Each workflow sets `permissions: {}` at
+the top and every job names its own, so a job that leaves the key out does not
+inherit the ceiling (`check-no-actions.py` checks both).
+
+**What each job runs, and with what.**
+
+| Workflow | Job | Permissions | Runs |
+|---|---|---|---|
+| `scan.yml` | `baseline` | `actions: read` | `lib/findings/fetch-baseline.sh` from the pinned commit, `gh`, `jq`, `unzip`; nothing of the caller's repository, no scanner |
+| | `scan` | `contents: read` | the scanners (scanner image by digest), `lib/scan`, `lib/findings`, `lib/trufflehog` |
+| | `notify` | none | `lib/slack/from-findings.sh`, with only the Slack webhook or bot token |
+| `security-scan.yml`, `test-reports.yml` | `history` | `actions: read`, `pages: read` | inline `gh api` in the workflow file (Pages visibility, newest site data) and GitHub's `download-artifact`/`upload-artifact` |
+| | `build` | `contents: read` | the scanners, the dashboard build (Node, npm), the JBang site builder |
+| | `deploy` | `pages: write`, `id-token: write` | GitHub's `deploy-pages`, nothing else |
+| | `cleanup` | `actions: write` | inline `gh api` deleting the site data artifacts this run replaced |
+| `secret-scan.yml` | `secret-scan` | `contents: read` | TruffleHog (scanner image), `lib/trufflehog` |
+| `manage-artifacts.yml` | `manage-artifacts` | `actions: write` | inline `gh api`; no checkout |
+| | `delete-scan-fetch` / `-edit` / `-replace` | `actions: read` / none / `actions: write` | download; `delete_scan.java` from the pinned commit; inline `gh api` |
+| `clean-artifacts.yml` | `clean-artifacts` | `actions: write` | inline `gh api`; no checkout |
+
+The jobs that hold a write permission or `id-token` run no scanner, none of the
+caller's code and none of what was scanned: only lines in the workflow file
+and GitHub's own actions, pinned by SHA. The one privileged job that runs a
+toolkit script (`baseline`, read-only) runs it from the pinned commit. The
+`history`, `deploy` and `cleanup` jobs are repeated in `security-scan.yml` and
+`test-reports.yml` rather than shared through a nested reusable workflow,
+whose ref resolution GitHub does not document; `check-no-actions.py` fails if
+the copies differ.
+
+**Which code runs.** Every job that runs toolkit code checks it out from
+`job.workflow_repository` at `job.workflow_sha`: the commit the caller pinned
+in `uses:`, never a branch and never the caller's repository. The toolkit's
+workflows call each other only by local path, and nothing refers to
+`Avarko/gh-security-toolkit` by name (`check-no-actions.py`), so pinning a
+release by commit pins all of the toolkit's own code that runs. Not pinned by
+it: what is fetched at run time, such as Node and npm packages for the
+dashboard build, JBang dependencies and the vulnerability databases.
+
+**What the caller should still do.** Make the default `GITHUB_TOKEN`
+read-only; give the calling job no more than the workflow's header lists; and
+scope cloud OIDC trust to an environment (`repo:<owner>/<repo>:environment:<name>`,
+with required reviewers) or to `job_workflow_ref`, not `repo:<owner>/<repo>:*`,
+which any job on any branch can satisfy.
 
 ---
 
@@ -141,9 +211,8 @@ consumer's runner and inside the same token's reach — resolved from PyPI at th
 moment of the run. It is pinned to an exact version now, and the scanner image
 carries that same version, installed from `cli/semgrep/requirements.txt`: every
 Python package Semgrep needs, each with the hashes of its wheels, wheels only, so
-nothing from PyPI runs at install time. The CI action still installs with pip
-on the runner, pinned to the same Semgrep version but not to the same
-dependencies or hashes, until it runs from the image too.
+nothing from PyPI runs at install time. CI runs it from the image too since v3,
+so the CI action and its pip install are gone.
 `scripts/check-semgrep-config.py` fails the build if the two versions drift, and
 also if the rulesets they run drift, which they already had: eight locally
 against six in CI. That action also used to write its own `.semgrepignore` into
@@ -159,9 +228,9 @@ across time, and `GHST_OFFLINE=1` skips Semgrep rather than pretending
 otherwise.
 
 **The safe input idiom exists and is used at the entry point.**
-`actions/security-scan/action.yml` passes every value through `env:` and its
-scripts read them as environment variables -- `validate-channel.sh` is the
-model. No expression is interpolated into a shell script there.
+The workflows pass every value through `env:` and the scripts in `lib/` read
+them as environment variables. No expression is interpolated into a shell
+script (`check-no-expressions-in-run.py`).
 
 **The dashboard validates what it renders.** Scan history is parsed with Zod
 schemas rather than trusted, and a tenant's data root is resolved through a
@@ -177,7 +246,9 @@ Makefile, image, database pipeline and dashboard.
 
 All nine are fixed, except the part of F-8 that only a rebuild can fix. Each
 entry keeps its original description, because what was wrong is the useful
-part to remember, and records what was done.
+part to remember, and records what was done. The paths are those of the time:
+the composite actions under `actions/` named here were removed in v3, their
+scripts moved to `lib/`.
 
 ### F-1 (critical) -- Expression injection into `eval` in the TruffleHog scanner
 
@@ -325,10 +396,11 @@ runs the cleanup action's script rather than the action -- so a caller who pins
 a release by commit has pinned all of the toolkit's own code that runs (not what
 is fetched at run time, such as Node, npm packages, JBang dependencies or the
 vulnerability databases).
-`scripts/check-internal-action-refs.py` keeps the references on one commit in
-main's history, and with `--release`, run by the release workflow, refuses a
-release whose base differs from it in anything that runs. `actions/scan` calls
-no sibling at all.
+**Superseded in v3.** There are no internal action references left: the
+toolkit is reusable workflows only, which call each other by local path and
+check out their scripts at `job.workflow_sha`, the commit the caller pinned
+(see Trust model). `scripts/check-internal-action-refs.py` went with them;
+`scripts/check-no-actions.py` refuses any reference to the toolkit by name.
 
 ### F-7 (medium) -- Dashboard route parameters are interpolated into fetch paths
 
@@ -415,14 +487,16 @@ commit does not need the Docker VM's memory), `--cap-drop=ALL` and
 ## 5. Checks that hold this in place
 
 Running in `self-checks.yml`, because every finding above was invisible while
-it existed -- an action that interpolates an input works perfectly for every
+it existed -- a workflow that interpolates an input works perfectly for every
 value except the one that matters.
 
 | Check | Guards |
 |---|---|
 | `scripts/check-no-expressions-in-run.py` | F-1, F-2, F-3 -- zero expressions in any `run:` body |
-| `scripts/check-internal-action-refs.py` | F-6 -- internal references name one commit, in main's history; with `--release`, the release's own actions |
-| Workflow and action YAML parse | A malformed action fails at use, in a consumer's pipeline |
+| `scripts/check-no-actions.py` | Trust model -- no `action.yml`, no reference to the toolkit by name, `permissions: {}` at the top of every reusable workflow and permissions on every job, the shared Pages jobs identical |
+| `scripts/check-action-pins.py` | Every third-party `uses:` pinned by SHA, its comment matching the tag |
+| `shellcheck` on `lib/**` | The code the workflows' jobs run |
+| Workflow YAML parse | A malformed workflow fails at use, in a consumer's pipeline |
 | Dashboard typecheck and tests | F-7 and the schema work it rests on |
 | `npm audit --omit=dev --audit-level=high` | Dependencies of the code that renders other people's scan results |
 | Weekly scan of the published image | F-8 -- staleness surfaces on a schedule, not when noticed |
@@ -434,79 +508,80 @@ value except the one that matters.
 Pin by commit, with the release after it:
 
 ```yaml
-uses: Avarko/gh-security-toolkit/actions/scan@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
+uses: Avarko/gh-security-toolkit/.github/workflows/scan.yml@<release commit>  # v3.0.0
 ```
 
 Dependabot's `github-actions` ecosystem reads the comment and proposes each
 new release as a pull request, so a release reaches a caller only when the
 caller merges it, and what changed is a diff they can read first. A tag is
 a pointer someone can move: whoever takes over an account or token that can
-push to this repository could repoint `v2`, and everyone on `@v2` would run it
+push to this repository could repoint `v3`, and everyone on `@v3` would run it
 the next time, unasked and unseen. The caller's pull request is the one review
 that a compromise here cannot skip. `@main` is not a release at all: every
 merge reaches its callers on their next run.
 
-`v2.x.y` tags are not moved or deleted: the "Protect release tags" ruleset
+`v3.x.y` tags are not moved or deleted: the "Protect release tags" ruleset
 refuses it and the repository has immutable releases on, which locks a
-published release's tag even against an admin. `v2` is kept for callers that
+published release's tag even against an admin. `v3` is kept for callers that
 want every release as it comes, protected by a ruleset that lets only
 repository admins move it. GitHub accepts no workflow token as a bypass of a
-ruleset, so `release.yml` does not move `v2`; it prints the command for an
+ruleset, so `release.yml` does not move `v3`; it prints the command for an
 admin to run.
 
-Pinning by commit holds everything that runs because the actions call one
-another by commit too (F-6): `security-scan` names its scanners and
-publishers by the full SHA of the release's base, and those call no sibling
-of their own. That holds from the first release after v2.2.1; up to v2.2.1
-the nested calls name `v2`, so only `actions/scan`, which calls nothing, is
-held by its pin, and an organization that requires SHA pins refuses the
-others.
+Pinning by commit holds everything of the toolkit that runs: the workflow
+file is that commit's, and every job checks the scripts out at
+`job.workflow_sha`, the same commit (Trust model). The scanner image is the
+digest that commit's `image.ref` names.
+
+v2 (composite actions) is deprecated for the reasons in the Trust model and
+frozen: no further releases. `v1` is frozen too.
 
 ### Making a release
 
 A release is four steps, each of which someone decides:
 
-1. **A release pull request**, from main as it is, sets
-   `actions/scan/image.ref` to the digest of a scanner image built from main
-   and tried by hand, with scanx and with the action, and points the internal
-   references at main's head: `python3 scripts/check-internal-action-refs.py
-   --set $(git rev-parse HEAD)`. That commit is the release's base; the pull
-   request changes nothing else that runs. Merge it before anything else
-   lands, or prepare it again. `.github/workflows/test-scan-action.yml` runs
-   the action against a project with known findings on both architectures, so
-   a scan that silently reads nothing fails there.
-2. **`[Internal] Release actions`** (`release.yml`), dispatched from main with
-   the version and approved in the `release` environment (required reviewers,
-   `main` only; GitHub creates an environment that does not exist yet with no
-   protection, so it is set up before the first run). It checks that the
-   internal references name a base with this release's actions
-   (`check-internal-action-refs.py --release`; it finds an action reading
-   `image.ref` only by that name in the action's own directory), that the
-   image's provenance and SBOM were signed by this repository's build workflow
-   from main, and that the image was built from main's history. It tags the
-   image `v2.x.y` in GHCR (which the GHCR cleanup keeps), creates the `v2.x.y`
-   git tag and a GitHub release naming the commit to pin, the image and the
-   tool versions.
-3. **Moving `v2`**, by a repository admin, with the commands the workflow
+1. **A release pull request**, from main as it is, sets `image.ref` (at the
+   repository root) to the digest of a scanner image built from main and
+   tried by hand, with scanx and with the workflows. The pull request changes
+   nothing else that runs. `.github/workflows/test-workflows.yml` calls each
+   workflow as a caller would against a project with known findings, on both
+   architectures, so a scan that silently reads nothing fails there;
+   `test-findings.yml` tests the findings, baseline, TruffleHog and Slack
+   scripts.
+2. **`[Internal] Release workflows`** (`release.yml`), dispatched from main
+   with the version and approved in the `release` environment (required
+   reviewers, `main` only; GitHub creates an environment that does not exist
+   yet with no protection, so it is set up before the first run). It runs
+   `test-workflows.yml` and `test-findings.yml` on that commit, checks that
+   there is nothing to call but the workflows (`check-no-actions.py`), that
+   the image's provenance and SBOM were signed by this repository's build
+   workflow from main, and that the image was built from main's history. It
+   tags the image `v3.x.y` in GHCR (which the GHCR cleanup keeps), creates the
+   `v3.x.y` git tag and a GitHub release naming the commit to pin, the image
+   and the tool versions.
+3. **Moving `v3`**, by a repository admin, with the commands the workflow
    prints in its summary.
 4. **A documentation pull request** pointing the examples at the release:
-   `python3 scripts/update-doc-pins.py 2.x.y`. It rewrites every example
+   `python3 scripts/update-doc-pins.py 3.x.y`. It rewrites every example
    pinned by commit, and every "`<release commit>`" placeholder an example of
    something not yet released was written with, to the new release's commit,
    which only exists once it is tagged. Examples otherwise go on naming an
    older release, and new callers copy it.
 
-A bad release is followed by the next patch release, or `v2` is moved back to
-the previous one. Within v2, inputs, outputs, report file names and the
-manifest's fields are only added to. Anything a reader could break on -- a
-tool's own report format included -- is v3, and `v2` stays where it is.
+A bad release is followed by the next patch release, or `v3` is moved back to
+the previous one. Within v3, inputs, outputs, artifact and report file names
+and the manifest's and `findings.json`'s fields are only added to. Anything a
+reader could break on -- a tool's own report format included -- is v4, and
+`v3` stays where it is.
 
 ## 7. Standing expectations
 
 - The image is rebuilt on a schedule, not when someone notices. Its own scan is
   part of the release, and 31 highs should have failed something.
-- New shell in an action takes its values from `env:`. No expression belongs
-  inside a `run:` body.
+- New shell in a workflow or in `lib/` takes its values from `env:`. No
+  expression belongs inside a `run:` body.
+- A job that can write, deploy or mint an OIDC token runs no scanner and none
+  of the caller's code.
 - Anything fetched at run time is verified against a publisher, not merely
   transported over TLS.
 - Tenant isolation is a hosting decision. The dashboard can present a boundary;

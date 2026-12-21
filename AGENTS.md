@@ -6,8 +6,9 @@
 ## Overview
 
 **gh-security-toolkit** is a GitHub Actions-based security scanning framework that:
-- Runs security scans (Trivy, Semgrep, Dependabot) on Docker images and filesystems
-- Publishes results to GitHub Releases and/or GitHub Pages
+- Runs security scans (Trivy, Semgrep, TruffleHog) from one pinned scanner image, locally (`scanx`) and in CI
+- In CI runs **only as reusable workflows** (`.github/workflows/{scan,security-scan,test-reports,secret-scan}.yml`); there are no composite actions, and `scripts/check-no-actions.py` keeps it so (SECURITY.md, Trust model)
+- Compares each scan with the previous one (`findings.json`, Actions-artifact baseline) and publishes to a private GitHub Pages dashboard
 - Provides a React dashboard for visualizing scan history with Apache ECharts
 - Uses GitHub Actions Artifacts and GitHub Pages as persistence layer (no traditional database)
 
@@ -26,19 +27,16 @@ was newest on build day without anyone looking.
 |---|---|---|
 | Trivy (image) | `int-manual-build-scanner-cli.yml` `ver_trivy` | version + sha256 per arch, cosign signature |
 | Trivy (self-check scanner) | `self-checks.yml` `version:` | must equal the image's; the script fails otherwise |
-| Trivy (CI action) | `actions/scanner/trivy/action.yml` `version:` | must equal the image's; the script fails otherwise |
 | cosign | `int-manual-build-scanner-cli.yml` `ver_cosign` | version + sha256 per arch, Sigstore key |
 | crane | `int-manual-build-scanner-cli.yml` `ver_crane` | release tag, built from source with the job's Go (setup-go 1.27.x); module and dependencies checked against sum.golang.org |
 | TruffleHog | `int-manual-build-scanner-cli.yml` `ver_trufflehog` | version + sha256 per arch, signed checksums; unpacked with UPX in the build, and the unpacked binary's sha256 per arch pinned too |
 | UPX (build only) | `int-manual-build-scanner-cli.yml` `ver_upx` | version + sha256 (upstream does not sign); a bump changes nothing if the unpacked TruffleHog hashes still match |
 | Semgrep (image) | `cli/semgrep/requirements.in`, locked into `cli/semgrep/requirements.txt` by `make image/semgrep-lock` | every Python package by version and wheel hashes, wheels only (`--require-hashes --only-binary`), the same set for both architectures |
-| Semgrep (CI action) | `actions/scanner/semgrep` `semgrep==` | must equal the image's; `check-semgrep-config.py` fails otherwise |
 | Python (image) | `cli/apko.yaml` `python-3.X-base`; the build workflow's `--python-version`/`--abi`/`#!`; `Makefile` `SEMGREP_PYTHON` | all must agree; `check-semgrep-config.py` fails otherwise |
 | Trivy checks bundle | `int-manual-build-scanner-cli.yml`, "Download Trivy misconfiguration checks" | manifest digest (unsigned upstream); build fails if not installed |
 | BuildKit (build only) | `int-manual-build-scanner-cli.yml`, "Set up Buildx" | image digest |
 | Sigstore TUF bootstrap (build only) | `int-manual-build-scanner-cli.yml`, cosign step | tuf-client version (go.sum DB), root.json by commit + sha256 |
-| Scanner image used by `actions/scan` | `actions/scan/image.ref` | image digest, changed only by a release pull request; `release.yml` checks its build provenance and tags it (see SECURITY.md, Releasing) |
-| Internal action references (`security-scan` and others calling siblings) | every `uses: Avarko/gh-security-toolkit/...` in `actions/` and `.github/workflows/` | one full commit SHA, the release's base, set by the release pull request with `scripts/check-internal-action-refs.py --set`; `release.yml` refuses a base whose actions differ from the release (see SECURITY.md, F-6 and Releasing) |
+| Scanner image used by the CI workflows | `image.ref` (repository root) | image digest, changed only by a release pull request; `release.yml` checks its build provenance and tags it (see SECURITY.md, Releasing) |
 | trivy-db-helper | newest `helper-vX.Y.Z` in ghcr.io/avarko/trivy-incremental-dbs | cosign keyless signature from its release-helper.yml (that tag or main) carrying `release=<that tag>`, which helpers before helper-v1.3.2 lack; the binary's version stamp must name the tag; checksums in the artifact |
 | OS layer (Wolfi packages) | `cli/apko.yaml` + `cli/apko.lock.json` | every package by version and checksum, verified against the committed Wolfi key (`cli/wolfi-signing.rsa.pub`); the build refuses a lock that does not match the config. `make image/lock` re-resolves to the newest packages |
 | apko (build only) | `int-manual-build-scanner-cli.yml` `ver_apko`; `.mise.toml` locally | version + sha256, Chainguard-signed checksums |
@@ -69,7 +67,7 @@ switch toolchains. Its dependencies can still carry vulnerabilities, so step 2
 applies too, on a local `go install` build of the new tag.
 
 Semgrep is the other exception: it is Python, so the bump is a new lock.
-Change the version in `cli/semgrep/requirements.in` (and in the action), run
+Change the version in `cli/semgrep/requirements.in`, run
 `make image/semgrep-lock`, and check the candidate by installing the lock the
 way the build workflow does (`pip install --target ... --platform ...
 --require-hashes`) and running step 2 on that directory: Trivy reads the
@@ -82,8 +80,8 @@ and fails if any ELF file in the Semgrep tree searches for libraries outside
 that tree (absolute, empty or escaping `$ORIGIN/..` entries) or names one by
 path. Never mount a scanned repository at `/src`.
 
-Moving the image's Trivy means moving the self-check's scanner and the Trivy
-action's `version:` in the same commit.
+Moving the image's Trivy means moving the self-check's scanner in the same
+commit. CI scans run the image's own tools, so there is no separate CI pin.
 
 ## Core Concept: Channels
 
@@ -114,21 +112,18 @@ scanning:
     # Only needed for a config Trivy would not find itself. A trivy.yaml in
     # the repository root is picked up without this, in CI and locally.
     config: "config/trivy.yaml"
-    severity: "MEDIUM,HIGH,CRITICAL"
+    # scanning.trivy.severity is read but no longer filters a CI scan (v3);
+    # set severity in trivy.yaml.
   semgrep:
     configs:
       - "p/owasp-top-ten"
       - "p/java"
-
-publishing:
-  retention_keep: 20
-  retention_days: 90
 ```
 
 ### Configuration Priority (highest to lowest)
 
 ```
-1. Action inputs          → Workflow-specific overrides
+1. Workflow inputs        → config-overrides
 2. .gh-security-toolkit/  → Repository-level config
    └── config.yaml
 3. Native tool configs    → trivy.yaml, .trivyignore, .semgrepignore
@@ -138,8 +133,8 @@ publishing:
 ### Data Flow: Config to Dashboard
 
 ```
-1. security-scan action reads .gh-security-toolkit/config.yaml
-2. Values merged with action inputs (inputs take priority)
+1. security-scan.yml's build job runs lib/security-scan/read-client-config.sh
+2. Values merged with config-overrides (inputs take priority)
 3. Org metadata written to scan-context.json
 4. create-config.sh extracts org metadata into builder-config.json
 5. GitHubPagesBuilder.java passes to TenantResolver.resolve()
@@ -154,25 +149,27 @@ gh-security-toolkit/
 ├── bin/scanx                   # Local scan command: POSIX sh wrapper, runs Makefile.scanners targets in the caller's cwd
 ├── libexec/                    # scanx's TruffleHog scan and pre-commit hook (script + in-container report filter)
 ├── install.sh / uninstall.sh   # Link / unlink bin/scanx into ~/.local/bin (SCANX_BIN_DIR)
-├── Makefile.scanners           # The local scans (sec/ targets); used by scanx and by legacy Makefile includes
-├── actions/
-│   ├── security-scan/          # Main composite action for security scanning
-│   │   └── action.yml          # Reads config, runs Trivy, Semgrep, publishes
-│   ├── publish-test-reports/   # Composite action for test reports
-│   │   └── action.yml          # Publishes JaCoCo/Surefire to GitHub Pages
-│   ├── scanner/                # Security scanners
-│   │   ├── trivy/              # Trivy (vulnerabilities + misconfigs)
-│   │   ├── semgrep/            # Semgrep (SAST)
-│   │   └── dependabot/         # Dependabot alerts fetcher
-│   ├── summarizer/             # Aggregates scan results
-│   ├── publisher/
-│   │   ├── github-release/     # Publishes to GitHub Releases
-│   │   └── github-pages/       # Publishes to GitHub Pages + builds dashboard
-│   │       └── scripts/
-│   │           └── create-config.sh  # Creates builder-config.json with org metadata
-│   ├── builder/
-│   │   └── dashboard/          # Builds React dashboard SPA
-│   └── cleanup/                # Cleanup old releases/artifacts
+├── Makefile.scanners           # The scans (sec/ targets); used by scanx, by CI (lib/scan/scan.sh) and by legacy Makefile includes
+├── image.ref                   # Scanner image the CI workflows run, by digest; changed only by a release PR
+├── .github/workflows/
+│   ├── scan.yml                # Reusable: baseline / scan / notify jobs
+│   ├── security-scan.yml       # Reusable: history / build / deploy / cleanup jobs (Pages)
+│   ├── test-reports.yml        # Reusable: same jobs, test reports; history/deploy/cleanup identical to security-scan.yml
+│   ├── secret-scan.yml         # Reusable: TruffleHog, one contents: read job
+│   ├── manage-artifacts.yml    # Reusable: LIST/GET/DELETE artifacts, DELETE_SCAN in three jobs
+│   ├── clean-artifacts.yml     # Reusable: artifact retention
+│   ├── test-workflows.yml      # Calls the reusable workflows as a caller would (both arches)
+│   ├── test-findings.yml       # Tests lib/findings, lib/trufflehog, lib/slack with fixtures
+│   └── release.yml, self-checks.yml, int-manual-build-scanner-cli.yml, ...
+├── lib/                        # Everything the workflows' jobs run, checked out at job.workflow_sha
+│   ├── scan/                   # scan.sh (Makefile.scanners in the pinned image), manifest.schema.json
+│   ├── findings/               # findings.sh, run.sh (outputs, fail-on), fetch-baseline.sh (baseline job)
+│   ├── trufflehog/             # trufflehog.sh, summary.sh
+│   ├── slack/                  # from-findings.sh (notify job)
+│   ├── security-scan/          # read-client-config.sh, create-scan-context.sh, pages-results.sh
+│   ├── pages/                  # build-site.sh, restore-history.sh, archive-scan-history.sh, create-config.sh, validate-github-context.sh
+│   └── test-reports/           # check-reports.sh, copy-reports.sh, create-landing-page.sh
+├── docs/                       # pages.md, secret-scan.md, slack.md
 ├── dashboard/                  # React + TypeScript SPA
 │   ├── src/
 │   │   ├── features/scans/     # Scan visualization logic
@@ -183,6 +180,10 @@ gh-security-toolkit/
 │   └── vite.config.ts
 ├── scripts/
 │   ├── check-tool-pins.py      # Pinned tools vs newest upstream release (see "Pinned components")
+│   ├── check-no-actions.py     # No action.yml, no toolkit refs by name, job permissions, shared Pages jobs identical
+│   ├── check-action-pins.py    # Third-party uses: pinned by SHA, comments match
+│   ├── check-no-expressions-in-run.py
+│   ├── install-jbang.sh, delete_scan.java
 │   └── github_pages_builder.java  # JBang script: processes scan data
 └── src/main/java/fi/evolver/secops/githubPages/
     ├── GitHubPagesBuilder.java     # Main entry point (passes org metadata to TenantResolver)
@@ -190,11 +191,6 @@ gh-security-toolkit/
     ├── TenantResolver.java         # Resolves tenant with optional display metadata
     ├── TenantRegistry.java         # Manages tenant UUID mappings + display names
     ├── model/                      # Data models (Java <-> TypeScript)
-    │   ├── ScanHistory.java        # scan-history.json root
-    │   ├── HistoryEntry.java       # Single scan entry
-    │   ├── HistoryStats.java       # TypeScript-compatible stats
-    │   ├── ScanStats.java          # Internal stats representation
-    │   └── ScanMetadata.java       # Scan metadata
     ├── loader/                     # Load scan results from JSON
     └── transformer/                # Transform + aggregate findings
 ```
@@ -207,107 +203,94 @@ my-app/
 │   └── config.yaml             # Client configuration (org branding, defaults)
 ├── trivy.yaml                  # Native Trivy config (optional, NO leading dot:
 │                               # .trivy.yaml is a convention Trivy does not
-│                               # implement and will not find on its own)
+│                               # implement; the scans pick it up only as a fallback)
 ├── .semgrepignore              # Native Semgrep ignores (optional)
 ├── .github/
 │   └── workflows/
-│       └── security.yml        # Workflow using security-scan action
+│       └── security.yml        # Build job + a job calling security-scan.yml
 └── src/
 ```
 
 ## Data Flow Architecture
 
-### 1. Client Repository Workflow (New Architecture)
+### 1. Client Repository Workflow
 
-The security scan runs as a **composite action in the same job** as the build. No artifact upload/download needed:
+The scan runs as **jobs of the toolkit's reusable workflow**, never in the
+caller's build job. The build job hands the image over as a `docker save`
+artifact (and optionally the files to scan); the calling job sets a
+permissions ceiling and passes no secrets except named ones.
 
 ```yaml
 # client-repo/.github/workflows/security.yml
 jobs:
-  build-and-scan:
-    runs-on: ubuntu-latest
+  build:
+    runs-on: ubuntu-24.04
     permissions:
-      contents: write
-      pages: write
-      id-token: write
-      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v7
-
-      - name: Build Docker image
-        run: docker build -t myapp:${{ github.sha }} .
-
-      - name: Security scan
-        uses: Avarko/gh-security-toolkit/actions/security-scan@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
         with:
-          channel: "manual"
-          filesystem_path: .
-          docker_image_ref: myapp:${{ github.sha }}
-          publish_to: "github-pages"
+          persist-credentials: false
+      - run: docker build -t myapp:scan . && docker save myapp:scan -o "$RUNNER_TEMP/image.tar"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-image
+          path: ${{ runner.temp }}/image.tar
+          retention-days: 1
+
+  security-scan:
+    needs: build
+    uses: Avarko/gh-security-toolkit/.github/workflows/security-scan.yml@<release commit>  # v3.0.0
+    permissions:
+      contents: read
+      actions: write
+      pages: write
+      id-token: write
+    with:
+      channel: manual
+      image-artifact: app-image
+      image-ref: myapp:scan
 ```
 
-### 2. Security Scan Action Flow
+### 2. security-scan.yml Flow
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│ Composite Action: actions/security-scan                      │
-├─────────────────────────────────────────────────────────────┤
-│ 1. Setup directories                                         │
-│ 2. Validate channel name                                     │
-│ 3. Create scan-context.json metadata                         │
-│ 4. Run Trivy scanner:                                        │
-│    ├─ Filesystem scan (if filesystem_path provided)          │
-│    └─ Image scan (if docker_image_ref provided)              │
-│ 5. Run Semgrep scanner (if filesystem_path provided)         │
-│ 6. Summarize results                                         │
-│ 7. Publish to GitHub Release (if enabled)                    │
-│ 8. Publish to GitHub Pages:                                  │
-│    ├─ Download scan history artifact                         │
-│    ├─ Restore to ./data/<tenant-uuid>/                       │
-│    ├─ Apply retention (delete old runs)                      │
-│    ├─ Build React dashboard                                  │
-│    ├─ Run Java: merge new scan + update scan-history.json    │
-│    ├─ Upload updated scan history artifact                   │
-│    ├─ Upload security-dashboard-pages artifact               │
-│    └─ Deploy to GitHub Pages                                 │
-└─────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│ history  (actions: read, pages: read) -- inline gh api only       │
+│   refuse public Pages; find newest site-data artifact; download   │
+│   it (run-id + artifact-ids); re-upload in this run               │
+├──────────────────────────────────────────────────────────────────┤
+│ build    (contents: read)                                         │
+│   checkout caller -> src/, toolkit at job.workflow_sha -> _toolkit│
+│   fs-artifact -> fs/ (or scan src/); docker load image artifact   │
+│   read-client-config.sh; lib/scan/scan.sh                         │
+│   pages-results.sh + create-scan-context.sh -> results artifact   │
+│   publish: pages -> build-site.sh: restore history, build         │
+│     dashboard (npm ci), jbang builder, archive                    │
+│   upload site data (90 days) + upload-pages-artifact              │
+├──────────────────────────────────────────────────────────────────┤
+│ deploy   (pages: write, id-token: write) -- deploy-pages only     │
+├──────────────────────────────────────────────────────────────────┤
+│ cleanup  (actions: write) -- inline gh api: delete replaced       │
+│   site-data artifacts                                             │
+└──────────────────────────────────────────────────────────────────┘
 ```
 
-### 3. Key Architectural Change: No Artifact Upload/Download for Scan Targets
+scan.yml has `baseline` (actions: read; runs only
+`lib/findings/fetch-baseline.sh` from the pinned commit), `scan`
+(contents: read; scan.sh, optional TruffleHog, `lib/findings/run.sh`, results
+artifact, optional `security-findings-<channel>` baseline upload) and `notify`
+(no permissions; Slack secret only).
 
-**Previous architecture** (reusable workflow):
-```
-Job 1 (build):
-  - Build app
-  - Upload filesystem artifact
-  - Upload Docker image tar artifact
+### 3. Why not composite actions (v2)
 
-Job 2 (security-scan workflow):
-  - Download filesystem artifact
-  - Download Docker image tar artifact
-  - docker load -i image.tar
-  - Run scans
-  - Publish results
-```
-
-**New architecture** (composite action):
-```
-Single Job (build-and-scan):
-  - Build app
-  - Build Docker image (stays in local daemon)
-  - Run security-scan action:
-    - Pass filesystem_path directly
-    - Pass docker_image_ref directly (no tar needed!)
-    - Run scans
-    - Publish results
-```
-
-**Benefits:**
-- No artifact upload/download overhead
-- No tar packing/unpacking for Docker images
-- Faster execution (single job)
-- Simpler workflow configuration
-- Docker image is scanned directly from daemon
+v2 ran the scan as a composite action in the build job, to avoid artifact
+transfer. A composite step inherits everything the job has: token
+permissions, `id-token: write`, cloud credentials exported by earlier steps,
+registry logins on disk. There are no step-level permissions, and a public
+repository cannot restrict who calls an `action.yml`. v3 pays the artifact
+hand-over (`docker save`, upload, `docker load`) for a job boundary. Do not
+reintroduce an `action.yml` anywhere; `check-no-actions.py` fails on it.
 
 ### 4. GitHub Pages Data Structure
 
@@ -363,33 +346,13 @@ Run N:   Download artifact -> Restore -> Add new scan -> Upload artifact -> Clea
 Run N+1: Download artifact -> Restore -> Add new scan -> Upload artifact -> Cleanup old
 ```
 
-## Trivy Scanner: docker_image_ref Input
+## Images: image-artifact and image-ref
 
-The Trivy scanner accepts a **Docker image reference** (name:tag) directly, not a tar file:
-
-```yaml
-inputs:
-  docker_image_ref:
-    description: "Docker image reference (name:tag or ID) to scan. Must exist in local Docker daemon."
-    required: false
-    default: ""
-```
-
-This works because:
-1. Composite action runs in the same job as the build
-2. Docker daemon is shared across all steps in a job
-3. Image built in step N is available in step N+1 without any transfer
-
-Example:
-```yaml
-- name: Build image
-  run: docker build -t myapp:latest .
-
-- name: Security scan
-  uses: Avarko/gh-security-toolkit/actions/security-scan@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
-  with:
-    docker_image_ref: myapp:latest  # Trivy scans this directly
-```
+The scan job cannot see the caller's Docker daemon (another runner). The
+caller uploads one `docker save` tar as an artifact of the same run;
+`image-artifact` names it and `image-ref` names the image (`name:tag`) inside
+it. The scan job downloads it, `docker load`s it and checks the ref exists.
+One platform per tar: scan an arm64 image with `runner: ubuntu-24.04-arm`.
 
 ## Data Models: Java <-> TypeScript Compatibility
 
@@ -445,22 +408,16 @@ public class TestReportEntry {
 }
 ```
 
-## Retention Policies
+## Retention
 
-### 1. `retention_keep` (Pages data retention)
-
-- **What**: Limits full scan results in `/data/runs/<channel>/`
-- **Default**: 10 scans per channel
-- **Why**: Each scan = ~2 MB. Prevents GitHub Pages from growing indefinitely.
-- **Note**: `scan-history.json` retains **all** scans (compact stats only).
-
-**Result**: Dashboard shows all history (graphs), but only recent N scans have full JSON detail.
-
-### 2. `retention_days` (Artifact retention)
-
-- **What**: How long GitHub keeps artifacts
-- **Scan history artifact**: 90 days (safety margin)
-- **Other artifacts**: 1 day (ephemeral)
+- **Run details** (`/data/runs/<channel>/<timestamp>/`) and **history**
+  (`scan-history.json`, `test-report-history.json`): the builder keeps at most
+  `MAX_HISTORY_ENTRIES` (500, `DataProcessor.java`) history entries.
+- **Site data artifact**: 90 days; each run replaces the previous one (the
+  cleanup job deletes the older copies).
+- **Hand-over artifacts** between jobs of one run: 1 day.
+- `publishing.retention_keep` / `retention_days` in config.yaml applied only
+  to the GitHub Releases publisher, which v3 removed; they are ignored.
 
 ## Data Structure (GitHub Pages)
 
@@ -495,9 +452,8 @@ gh api /repos/$REPO/pages | jq -r '.public'
 ### Deployment Process
 
 ```
-1. actions/configure-pages@v5       # Setup Pages metadata
-2. actions/upload-pages-artifact@v3 # Upload site as .tar artifact
-3. actions/deploy-pages@v4          # Deploy to Pages backend (not gh-pages branch)
+1. build job:  actions/upload-pages-artifact  # site as __gh_security_toolkit__github_pages_deployment
+2. deploy job: actions/deploy-pages           # pages: write + id-token: write, nothing else runs
 ```
 
 **Note**: Does NOT use `gh-pages` branch. Uses Pages API directly.
@@ -515,10 +471,9 @@ npm run build  # Output: dashboard/dist/
 
 ### Production Build (in workflow)
 
-```yaml
-- uses: Avarko/gh-security-toolkit/actions/builder/dashboard@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
-  # Outputs artifact: security-dashboard-build
-```
+`lib/pages/build-site.sh` copies `dashboard/` from the pinned toolkit
+checkout, runs `npm ci --engine-strict --ignore-scripts` and `npm run build`
+(Node `>=26.15.1` from setup-node), and passes `dist/` to the site builder.
 
 ### Bundle Optimization
 
@@ -605,24 +560,18 @@ No API backend. Pure static site.
 
 **Fix**: Match Java output to TypeScript `scanMetadataSchema` in `historyTypes.ts`. Use Zod error messages for debugging.
 
-### 4. Retention Policy Confusion
-
-**Symptom**: "Where did my old scans go?"
-
-**Cause**: `retention_keep=4` deleted full scan JSONs from `/runs`, but stats remain in `scan-history.json`.
-
-**Clarification**: This is expected. Graphs work, but clicking old scan shows "Data not found".
-
 ## Key Files Reference
 
 | File | Purpose |
 |------|---------|
-| `actions/security-scan/action.yml` | Main composite action (reads client config) |
-| `actions/publish-test-reports/action.yml` | Test reports composite action |
-| `actions/scanner/trivy/action.yml` | Trivy scanner (filesystem + image) |
-| `actions/scanner/semgrep/action.yml` | Semgrep SAST scanner |
-| `actions/publisher/github-pages/action.yml` | Pages publisher |
-| `actions/publisher/github-pages/scripts/create-config.sh` | Builder config creator (extracts org metadata) |
+| `.github/workflows/security-scan.yml` | Reusable workflow: scans + Pages (reads client config) |
+| `.github/workflows/test-reports.yml` | Reusable workflow: test reports to Pages |
+| `.github/workflows/scan.yml` | Reusable workflow: scans, findings, baseline, Slack |
+| `.github/workflows/secret-scan.yml` | Reusable workflow: TruffleHog |
+| `lib/scan/scan.sh` | Runs Makefile.scanners in the image named by `image.ref` |
+| `lib/pages/build-site.sh` | Dashboard build + site builder + history archive |
+| `lib/pages/create-config.sh` | Builder config creator (extracts org metadata) |
+| `scripts/check-no-actions.py` | Keeps the toolkit reusable-workflows-only |
 | `scripts/github_pages_builder.java` | Scan data processor (entry point) |
 | `src/.../ConfigParser.java` | Builder config parser (includes org metadata) |
 | `src/.../GitHubPagesBuilder.java` | Main builder (single-tenant mode) |
@@ -707,7 +656,9 @@ AWS_DEFAULT_REGION=us-east-1
 ### Workflow Test
 
 ```bash
-# Trigger from client repo
+# The toolkit's own: calls each reusable workflow as a caller would
+gh workflow run test-workflows.yml
+# From a client repo
 gh workflow run security.yml -f channel=test-$(date +%s)
 ```
 
@@ -737,7 +688,6 @@ npm run test -- historyTypes.test.ts
 - Each scan: ~2 MB (mostly trivy-image-results.json)
 - Dashboard bundle: ~1.1 MB total (code-split: 34KB main + 912KB charts + 165KB MUI + 543KB vendor)
 - GitHub Pages soft limit: ~1 GB (performance degrades beyond)
-- Recommendation: `retention_keep <= 10` per channel
 
 ## Security Notes
 
@@ -748,7 +698,7 @@ npm run test -- historyTypes.test.ts
 
 ---
 
-**Last updated**: 2025-11-23
-**Version**: Added bundle optimization, ECharts tree-shaking, and single-tenant branding
+**Last updated**: 2026-12-21
+**Version**: v3: reusable workflows only, no composite actions
 **Maintainers**: evolver
 **Questions**: See GitHub Issues or README.md
