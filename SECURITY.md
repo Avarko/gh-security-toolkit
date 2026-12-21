@@ -176,8 +176,9 @@ trust-on-first-use over HTTPS, pinned by ref, and there is no anchor available
 before the toolkit is bootstrapped (F-5).
 
 scanx's own code, which runs on the host and not in the container, follows
-releases rather than main: each check moves its clone to the newest `vX.Y.Z`
-tag whose commit is on main, and only forward. A change therefore reaches the
+releases rather than main: each check moves its clone to the `vX.Y.Z` tag
+furthest along main (not the highest version, which anyone who can create a
+tag could choose), and only forward. A change therefore reaches the
 machines that run scanx through a release approved in the `release`
 environment, not through a merge. Today any writer can still create a `v*`
 tag (the tag rules forbid moving and deleting them, not creating), so the

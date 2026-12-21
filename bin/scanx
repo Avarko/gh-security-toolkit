@@ -107,9 +107,10 @@ version() {
 		desc=$(git -C "$SCANX_HOME" describe --tags --always --dirty 2>/dev/null || echo unknown)
 		branch=$(git -C "$SCANX_HOME" branch --show-current 2>/dev/null || true)
 		if [ -z "$branch" ]; then
-			rel=$(git -C "$SCANX_HOME" for-each-ref --points-at=HEAD \
-				--format='%(refname:lstrip=3)' 'refs/scanx/tags/' 2>/dev/null | head -n 1)
-			[ -n "$rel" ] && branch="release $rel"
+			for rel in $(git -C "$SCANX_HOME" for-each-ref --points-at=HEAD --sort=-v:refname \
+				--format='%(refname:lstrip=3)' 'refs/scanx/tags/' 2>/dev/null); do
+				is_release_name "$rel" && { branch="release $rel"; break; }
+			done
 		fi
 		echo "scanx $desc${branch:+ ($branch)} at $SCANX_HOME"
 	else
@@ -231,34 +232,43 @@ scanx_fetch() {
 		-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=15 fetch --quiet "$@" >/dev/null 2>&1
 }
 
-# The newest release scanx may move to, as "<tag> <commit>", or nothing. Tags
-# are fetched into refs/scanx/tags/, scanx's own namespace, so a tag of the
-# same name in the clone cannot make the fetch fail or take their place. A
-# release is a vX.Y.Z tag (no suffix) whose commit is on main ($1) and whose
-# bin/scanx follows releases; the newest by version that passes is the one.
-# With $2, only releases that contain that commit count: from a release, scanx
-# only moves forward, and a tag put on an older commit (a rollback, or a high
-# version number meant to freeze every machine on it) is passed over.
+# A release tag's name: vX.Y.Z, numbers without leading zeros, no suffix.
+is_release_name() {
+	printf '%s\n' "$1" | grep -Eqx 'v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+}
+
+# The release scanx may move to, as "<tag> <commit>", or nothing. Tags are
+# fetched into refs/scanx/tags/, scanx's own namespace, so a tag of the same
+# name in the clone cannot make the fetch fail or take their place. A release
+# is a vX.Y.Z tag whose commit is on main ($1) and whose bin/scanx follows
+# releases. Of those, the one furthest along main wins, not the highest
+# version: any writer can create a tag, and a high number put on an old
+# commit would otherwise hold every machine there, or send a fresh clone back
+# to it. The version only breaks a tie between tags on the same commit. With
+# $2, only releases that contain that commit count, so scanx never moves back.
 newest_release() {
-	git -C "$SCANX_HOME" for-each-ref --sort=-v:refname \
-		--format='%(refname:lstrip=3)' 'refs/scanx/tags/' 2>/dev/null |
-		while IFS= read -r tag; do
-			case ${tag#v} in
-				'' | *[!0-9.]* | .* | *. | *..*) continue ;;
-				[0-9]*.[0-9]*.[0-9]*) ;;
-				*) continue ;;
-			esac
-			[ "$tag" = "v${tag#v}" ] || continue
-			commit=$(git -C "$SCANX_HOME" rev-parse -q --verify "refs/scanx/tags/$tag^{commit}" 2>/dev/null) || continue
-			git -C "$SCANX_HOME" merge-base --is-ancestor "$commit" "$1" 2>/dev/null || continue
-			if [ -n "${2:-}" ]; then
-				git -C "$SCANX_HOME" merge-base --is-ancestor "$2" "$commit" 2>/dev/null || continue
-			fi
-			git -C "$SCANX_HOME" show "$commit:bin/scanx" 2>/dev/null \
-				| grep -qx '# scanx-follows-releases: 1' || continue
-			echo "$tag $commit"
-			break
-		done
+	best=""
+	best_commit=""
+	for tag in $(git -C "$SCANX_HOME" for-each-ref --sort=-v:refname \
+		--format='%(refname:lstrip=3)' 'refs/scanx/tags/' 2>/dev/null); do
+		is_release_name "$tag" || continue
+		commit=$(git -C "$SCANX_HOME" rev-parse -q --verify "refs/scanx/tags/$tag^{commit}" 2>/dev/null) || continue
+		# Not past the best so far (an ancestor of it, or the same commit with a
+		# lower version, which sorts later): nothing to check.
+		if [ -n "$best_commit" ]; then
+			[ "$commit" != "$best_commit" ] || continue
+			git -C "$SCANX_HOME" merge-base --is-ancestor "$best_commit" "$commit" 2>/dev/null || continue
+		fi
+		git -C "$SCANX_HOME" merge-base --is-ancestor "$commit" "$1" 2>/dev/null || continue
+		if [ -n "${2:-}" ]; then
+			git -C "$SCANX_HOME" merge-base --is-ancestor "$2" "$commit" 2>/dev/null || continue
+		fi
+		git -C "$SCANX_HOME" show "$commit:bin/scanx" 2>/dev/null \
+			| grep -qx '# scanx-follows-releases: 1' || continue
+		best=$tag
+		best_commit=$commit
+	done
+	[ -z "$best" ] || echo "$best $best_commit"
 }
 
 self_update() {
@@ -281,8 +291,25 @@ self_update() {
 follow_releases() {
 	branch=$1
 	shift
-	remote=$(git -C "$SCANX_HOME" config branch.main.remote 2>/dev/null || echo origin)
+	remote=$(git -C "$SCANX_HOME" config branch.main.remote 2>/dev/null || true)
+	if [ -z "$remote" ]; then
+		remote=$(git -C "$SCANX_HOME" remote 2>/dev/null)
+		case $remote in '' | *"
+"*) remote=origin ;; esac
+	fi
 	main_ref="refs/remotes/$remote/main"
+	# A clone in the middle of a bisect or a rebase is someone's work.
+	for f in BISECT_LOG rebase-merge rebase-apply; do
+		if [ -e "$(git -C "$SCANX_HOME" rev-parse --path-format=absolute --git-path "$f" 2>/dev/null)" ]; then
+			echo "   scanx: a git bisect or rebase is in progress in $SCANX_HOME, not updated" >&2
+			return 0
+		fi
+	done
+	if [ "$(git -C "$SCANX_HOME" rev-parse --is-shallow-repository 2>/dev/null)" = "true" ]; then
+		echo "   scanx: $SCANX_HOME is a shallow clone, whose history cannot show which tags are on main; not updated." >&2
+		echo "   To fix: git -C '$SCANX_HOME' fetch --unshallow" >&2
+		return 0
+	fi
 	# On main (the first move to a release) any release will do: it is usually
 	# behind the tip, and that step back is the point. From a release, only
 	# forward.
@@ -291,7 +318,12 @@ follow_releases() {
 	since=$(minutes_since_fetch)
 	if [ -n "$since" ] && [ "$since" -ge 0 ] && [ "$since" -lt "$check_interval" ]; then
 		release=$(newest_release "$main_ref" "$floor")
-		if [ -n "$release" ] && [ "$(git -C "$SCANX_HOME" rev-parse HEAD)" = "${release#* }" ]; then
+		if [ -z "$release" ] && [ "$branch" = "main" ]; then
+			# No release follows releases yet: main's own interval applies.
+			follow_branch "$@"
+			return 0
+		fi
+		if [ -n "$release" ] && [ -z "$branch" ] && [ "$(git -C "$SCANX_HOME" rev-parse HEAD)" = "${release#* }" ]; then
 			echo "   scanx: up to date (${release%% *}, checked $since min ago)" >&2
 			return 0
 		fi
@@ -314,8 +346,14 @@ follow_releases() {
 	tag=${release%% *}
 	target=${release#* }
 	before=$(git -C "$SCANX_HOME" rev-parse HEAD)
-	if [ "$before" = "$target" ]; then
+	if [ "$before" = "$target" ] && [ -z "$branch" ]; then
 		echo "   scanx: up to date ($tag)" >&2
+		return 0
+	fi
+	# Leaving main: local commits there would stop running without a word.
+	if [ -n "$branch" ] && ! git -C "$SCANX_HOME" merge-base --is-ancestor HEAD "$main_ref"; then
+		echo "   scanx: main has local commits not on $remote/main, not moved to $tag." >&2
+		echo "   To follow releases and drop them: git -C '$SCANX_HOME' reset --hard '$remote/main'" >&2
 		return 0
 	fi
 	if [ -n "$(git -C "$SCANX_HOME" status --porcelain --untracked-files=no)" ]; then
@@ -324,6 +362,11 @@ follow_releases() {
 	fi
 	if ! git -C "$SCANX_HOME" checkout --quiet --detach "$target" >/dev/null 2>&1; then
 		echo "   scanx: could not check out $tag, continuing with $(short HEAD)" >&2
+		return 0
+	fi
+	if [ "$before" = "$target" ]; then
+		# Already this release, only on the branch: same code, no restart.
+		echo "   scanx: up to date ($tag), following releases from now on" >&2
 		return 0
 	fi
 	echo "⬆️  scanx updated $(short "$before") → $tag ($(short HEAD))" >&2
