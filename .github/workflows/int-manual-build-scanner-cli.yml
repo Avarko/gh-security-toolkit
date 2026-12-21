@@ -6,7 +6,7 @@ on:
       docker-image-tag:
         # From main: any tag, main included. From any other branch: dev-<name>
         # only; the "Check the image tag" step refuses anything else.
-        description: 'Image tag: main from the main branch; dev-<name> from other branches'
+        description: 'Image tag: any (main, manual-latest, ...) from the main branch; dev-<name> from other branches'
         required: true
         default: 'manual-latest'
 
@@ -47,13 +47,21 @@ jobs:
       helper_version: ${{ steps.db-helper.outputs.helper_version }}
       binaries_sha256: ${{ steps.handoff.outputs.sha256 }}
     steps:
-      # Anyone with write access can dispatch this workflow from any branch,
-      # and the tag is a free input. Without this check a branch build could
-      # push main (what the legacy Makefile include and anyone pulling by tag
-      # run), latest, manual-latest or a v3.x.y-looking tag. From a branch
-      # other than main only dev-<name> tags are allowed, which nothing pulls.
-      # latest is already gated on the default branch by the merge job. The
-      # sha-<commit> tag every build gets is harmless: it names the commit.
+      # The tag is a free input and the workflow can be dispatched from any
+      # branch. A test build from a branch must not move main (what the legacy
+      # Makefile include and anyone pulling by tag run), manual-latest or a
+      # v3.x.y-looking tag, so from a branch other than main only dev-<name>
+      # tags are allowed, which nothing pulls. latest is already gated on the
+      # default branch by the merge job; the sha-<commit> tag every build gets
+      # names its commit.
+      #
+      # This stops mistakes, not a writer: a branch dispatch runs that
+      # branch's copy of this file, without this step if the branch removed
+      # it. What a writer cannot get past is image.ref, which scanx and the
+      # CI workflows run by digest and which release.yml checks against the
+      # build provenance of a run from main. Nothing that matters should pull
+      # by tag.
+      #
       # First, before anything is downloaded, so a refused run costs nothing.
       - name: Check the image tag
         env:
@@ -61,7 +69,10 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           set -euo pipefail
-          if ! printf '%s\n' "$TAG" | grep -Eqx '[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}'; then
+          # [[ =~ ]] matches the whole value; grep would pass a value with a
+          # newline in it if any one line matched, and metadata-action reads
+          # each line as a tag of its own.
+          if ! [[ "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
             echo "::error::'$TAG' is not a valid image tag."
             exit 1
           fi

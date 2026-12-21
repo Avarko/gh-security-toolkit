@@ -165,8 +165,10 @@ which any job on any branch can satisfy.
 
 Boundaries (2) and (3) authenticate the publisher. For (2) that rests on
 image.ref: a digest only a pull request to main can change. scanx used to
-run the mutable `:main` tag instead, which any dispatch of the image build
-could move; it runs image.ref's digest now. The deprecated Makefile include
+run the mutable `:main` tag instead, which a dispatch of the image build
+could move; it runs image.ref's digest now. The build refuses shared tags from
+a branch other than main, but a branch dispatch runs that branch's copy of the
+workflow, so that check stops mistakes rather than a writer. The deprecated Makefile include
 still pulls by tag. main itself takes a
 change with no approving review today, so the anchor is as strong as the
 repository's branch rules. Boundary (1) does not: it is
