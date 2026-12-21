@@ -7,8 +7,9 @@ still reported. The previous scan is the channel's newest
 `security-findings-<channel>` artifact (see `save-baseline` in the
 [README](../README.md#scanyml-scan-compare-gate-notify)).
 
-The message is sent from a job of its own, `notify`, with **no GitHub
-permissions at all** and only the Slack secret: the webhook or bot token is
+The message is sent from a job of its own, `notify`, with no GitHub
+permission but `contents: read` (which GitHub's egress firewall needs to read
+its policy) and only the Slack secret: the webhook or bot token is
 never in the job that runs the scanners, and the scanners never see it. The
 script (`lib/slack/from-findings.sh`) is checked out at `job.workflow_sha`.
 Without a Slack secret the job does nothing.
