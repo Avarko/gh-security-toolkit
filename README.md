@@ -100,8 +100,9 @@ Trailing `NAME=value` arguments are passed to make, e.g.
 >
 > For this toolkit itself the image is the scanner, and its OS packages are
 > pinned only in `cli/apko.lock.json`, which Trivy cannot read. Scan the
-> published image, `scanx scan trivy img ghcr.io/avarko/gh-security-toolkit:main`
-> (scanx keeps that one pulled), and the OS layer a changed lock builds:
+> image scanx runs, the one `image.ref` names (`docker pull` that ref, then
+> `scanx scan trivy img <ref>`), a newer build (`docker pull
+> ghcr.io/avarko/gh-security-toolkit:main` first), and the OS layer a changed lock builds:
 > `make image/base`, then `scanx scan trivy img ghst-base:local-amd64` (or
 > `-arm64`). The published image went stale this way once, with fixed glibc
 > highs that no repository scan could see.
@@ -249,8 +250,12 @@ affected.
 
 Every `scanx scan`, `scanx db` and `scanx provenance` starts with
 "Checking for updates...": it fetches its own clone, fast-forwards it to the
-upstream of the checked-out branch and restarts itself if anything changed,
-then pulls the scanner image; the two run side by side. A check that succeeded
+upstream of the checked-out branch and restarts itself if anything changed.
+The scanner image is the one the clone's `image.ref` names by digest, the
+image the CI workflows of the same commit run; it changes only with a release
+pull request, and is pulled once when it is not there. `__GHST_IMAGE=<ref>`
+(on the command line or in the environment) runs another, e.g. a `:main`
+build before it is released. A check that succeeded
 holds for `SCANX_CHECK_INTERVAL_MINUTES` (10), so scans in quick succession do
 not repeat it; `0` checks on every run. A clone with local commits or uncommitted changes
 is reported and left as it is. If the network cannot be reached the scan goes
@@ -447,7 +452,7 @@ old data.
 | Artefact | Where it lives | How it refreshes | If it cannot |
 | --- | --- | --- | --- |
 | `Makefile.scanners` | `.gh-security-toolkit/` in your repository | Compared against the published file once a day during a scan. When a newer one exists, the next scan re-fetches it through your own include rule and Make restarts with it. | Scan refuses once nothing has confirmed it for `__GHST_MAX_STALE_DAYS` (14), unless the host has no `cmp` or no `curl` and so could never have compared them. |
-| Scanner image | Docker | `docker pull` when the last confirmed check is more than `__GHST_IMAGE_MAX_AGE_DAYS` (1) old (under scanx, more than `SCANX_CHECK_INTERVAL_MINUTES` (10) minutes old, the same interval as scanx's own check), or the last attempt found the registry unreachable more than `__GHST_IMAGE_UNREACHABLE_RETRY_MINUTES` (60) ago, so an offline machine waits on one registry timeout an hour. The image it replaces is removed if nothing else tags it. | Scan refuses once nothing has confirmed it for `__GHST_MAX_STALE_DAYS` (14). |
+| Scanner image | Docker | Under scanx: the digest in the clone's `image.ref`, pulled once when it is not there; the image it replaces is removed if nothing else tags it. An image named by tag: `docker pull` when the last confirmed check is more than `__GHST_IMAGE_MAX_AGE_DAYS` (1) old (with `__GHST_IMAGE_MAX_AGE_MINUTES` set, as scanx does, that many minutes), or the last attempt found the registry unreachable more than `__GHST_IMAGE_UNREACHABLE_RETRY_MINUTES` (60) ago, so an offline machine waits on one registry timeout an hour. The image it replaces is removed if nothing else tags it. | Scan refuses once nothing has confirmed it for `__GHST_MAX_STALE_DAYS` (14). |
 | Trivy databases | `~/.cache/gh-security-toolkit/trivy-db` | The helper updates them incrementally, applying deltas rather than re-downloading: when they are a day old, and once after each daily publication (04:00 UTC). A failed check after the publication does not stop a scan, and is retried an hour later. Two scans at once share one update; the second waits for it. | Scan refuses at `__GHST_DB_MAX_AGE_DAYS` (14). |
 | Containers | Docker | Nothing to refresh: every run is `--rm`, so none are kept. | — |
 | Semgrep | Inside the scanner image | With the image. Its version and every Python package under it are pinned by hash in `cli/semgrep/requirements.txt`, matched by CI's `pip install semgrep==`. | As the scanner image. |

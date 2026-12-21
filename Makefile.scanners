@@ -8,10 +8,29 @@
 # Run by scanx (bin/scanx), this file is a -f makefile inside a git clone of
 # the toolkit rather than a copy fetched into a project. SCANX_HOME is that
 # clone. Stamps are keyed by __GHST_VERSION, so scanx gets its own rather than
-# sharing a legacy include's; the image is the published main either way.
+# sharing a legacy include's.
+#
+# scanx runs the image its clone's image.ref names, by digest: the image the
+# CI workflows of the same commit run. It used to run the :main tag, pulled
+# every ten minutes and checked against nothing, and any dispatch of the
+# image build, from any branch, moves that tag. image.ref changes only in a
+# release pull request, on a main that takes nothing without one, and the
+# clone follows main. A new image reaches scanx with the release that names
+# it; to try another before then, name it: __GHST_IMAGE=<ref> on the command
+# line or in the environment.
 ifneq ($(SCANX_HOME),)
 __GHST_VERSION ?= scanx
-__GHST_IMAGE_TAG ?= main
+ifeq ($(origin __GHST_IMAGE),undefined)
+__GHST_IMAGE_TAG ?= image.ref
+__GHST_SCANX_IMAGE := $(shell grep -v -E '^[[:space:]]*(\#|$$)' "$(SCANX_HOME)/image.ref" 2>/dev/null | head -n 1 | tr -d '[:space:]')
+ifeq ($(shell printf '%s\n' '$(__GHST_SCANX_IMAGE)' | grep -Ex 'ghcr\.io/avarko/gh-security-toolkit@sha256:[0-9a-f]{64}'),)
+$(error $(SCANX_HOME)/image.ref does not name the scanner image by digest: '$(__GHST_SCANX_IMAGE)'. Run: scanx update)
+endif
+__GHST_IMAGE := $(__GHST_SCANX_IMAGE)
+else
+# Named by hand: shown as itself, with stamps of its own.
+__GHST_IMAGE_TAG ?= $(__GHST_IMAGE)
+endif
 endif
 
 __GHST_VERSION ?= main
@@ -324,6 +343,16 @@ __GHST_IMAGE_STAMP := $(HOME)/.cache/gh-security-toolkit/.image-checked-$(subst 
 # nothing yet confirmed starts a clock rather than failing.
 __GHST_IMAGE_CONFIRMED := $(HOME)/.cache/gh-security-toolkit/.image-confirmed-$(subst /,_,$(__GHST_IMAGE_TAG))
 
+# An image named by digest cannot change, so there is nothing to ask the
+# registry about: it is pulled once, when it is not there, and is otherwise
+# current by definition. Its freshness is that of whatever named it (for scanx
+# the clone, which the Makefile half of the floor holds to account). This file
+# remembers the last one pulled, so that the one a release replaces can be
+# removed, as a moved tag's old image is, unless something tags it. Docker's
+# containerd store lists an image pulled by digest under its digest reference
+# in RepoTags too, so only a name without @ counts as a tag.
+__GHST_IMAGE_PINNED := $(HOME)/.cache/gh-security-toolkit/.image-pinned-$(subst /,_,$(__GHST_IMAGE_TAG))
+
 # What the banner and the Semgrep target need to know about the image, taken
 # with one `docker image inspect` per run and kept in a file for the rest of
 # it. Each inspect of this image costs about a third of a second -- Docker's
@@ -363,6 +392,31 @@ __ghst-image-ensure:
 	@mkdir -p "$(dir $(__GHST_IMAGE_STAMP))"
 	@find "$(dir $(__GHST_IMAGE_STAMP))" -maxdepth 1 -name '.image-info-*' -mmin +60 -exec rm -f {} + 2>/dev/null || true
 	@if [ "$(GHST_OFFLINE)" = "1" ]; then $(__GHST_IMAGE_RECORD) || true; exit 0; fi; \
+	case '$(__GHST_IMAGE)' in *@sha256:*) \
+		if ! $(__GHST_IMAGE_KNOWN); then \
+			echo "⬇️  Pulling $(__GHST_IMAGE)..." >&2; \
+			if ! out=$$($(__GHST_DOCKER_CMD) pull $(__GHST_IMAGE) 2>&1) || ! $(__GHST_IMAGE_RECORD); then \
+				printf '%s\n' "$$out" | tail -n 3 >&2; \
+				echo "❌ $(__GHST_IMAGE) is not available locally and could not be pulled." >&2; \
+				exit 1; \
+			fi; \
+			prev=$$(cat "$(__GHST_IMAGE_PINNED)" 2>/dev/null || true); \
+			case "$$prev" in *@sha256:*) \
+				if [ "$$prev" != '$(__GHST_IMAGE)' ] \
+					&& tags=$$($(__GHST_DOCKER_CMD) image inspect "$$prev" --format '{{join .RepoTags " "}}' 2>/dev/null); then \
+					tagged=""; \
+					for t in $$tags; do case "$$t" in *@*) ;; *) tagged=1 ;; esac; done; \
+					if [ -z "$$tagged" ] && $(__GHST_DOCKER_CMD) rmi "$$prev" >/dev/null 2>&1; then \
+						echo "🧹 Removed the image this one replaced." >&2; \
+					fi; \
+				fi ;; \
+			esac; \
+		fi; \
+		printf '%s\n' '$(__GHST_IMAGE)' > "$(__GHST_IMAGE_PINNED)"; \
+		touch "$(__GHST_IMAGE_CONFIRMED)"; \
+		echo current > "$(__GHST_IMAGE_STAMP)"; \
+		exit 0 ;; \
+	esac; \
 	verdict=$$(cat "$(__GHST_IMAGE_STAMP)" 2>/dev/null); \
 	case "$$verdict" in current|updated|unreachable) ;; *) verdict="" ;; esac; \
 	if [ -n "$$verdict" ] && $(__GHST_IMAGE_KNOWN); then \
@@ -743,6 +797,8 @@ __ghst-provenance: __ghst-db-ensure $(if $(__GHST_FLOOR_PASSED),,__ghst-self-che
 	}; \
 	if [ "$(GHST_OFFLINE)" = "1" ]; then \
 		fresh="not checked, GHST_OFFLINE=1"; \
+	elif case '$(__GHST_IMAGE)' in *@sha256:*) true ;; *) false ;; esac; then \
+		fresh="pinned by digest"; \
 	else \
 		case "$$(cat "$(__GHST_IMAGE_STAMP)" 2>/dev/null)" in \
 			current|updated) fresh="newest as of $$(stamp_age "$(__GHST_IMAGE_STAMP)")" ;; \
@@ -790,7 +846,7 @@ __ghst-provenance: __ghst-db-ensure $(if $(__GHST_FLOOR_PASSED),,__ghst-self-che
 			if [ -n "$(GHST_RELEASE)" ]; then \
 				echo "    makefile    release $(GHST_RELEASE), image pinned by digest" >&2; \
 			elif [ -n "$(SCANX_HOME)" ]; then \
-				echo "    makefile    scanx $$(git -C "$(SCANX_HOME)" describe --tags --always --dirty 2>/dev/null || echo unknown) in $(SCANX_HOME), image tag '$(__GHST_IMAGE_TAG)'" >&2; \
+				echo "    makefile    scanx $$(git -C "$(SCANX_HOME)" describe --tags --always --dirty 2>/dev/null || echo unknown) in $(SCANX_HOME), image $(if $(__GHST_SCANX_IMAGE),from its image.ref,'$(__GHST_IMAGE)')" >&2; \
 			else \
 				echo "    makefile    taken from '$(__GHST_VERSION)', image tag '$(__GHST_IMAGE_TAG)'" >&2; \
 			fi; \

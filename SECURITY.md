@@ -147,8 +147,9 @@ which any job on any branch can satisfy.
    v
  Makefile.scanners
    |
-   |  (2) docker pull ghcr.io/avarko/gh-security-toolkit:main
-   |      -- image contents verified at BUILD time
+   |  (2) docker pull ghcr.io/avarko/gh-security-toolkit@sha256:... (image.ref)
+   |      -- image contents verified at BUILD time; the digest is the one a
+   |         release pull request put in image.ref, for scanx and CI alike
    v
  scanner container  (non-root uid 10001, --network=none)
    |
@@ -162,7 +163,13 @@ which any job on any branch can satisfy.
  dashboard (static SPA, validates what it reads with Zod)
 ```
 
-Boundaries (2) and (3) authenticate the publisher. Boundary (1) does not: it is
+Boundaries (2) and (3) authenticate the publisher. For (2) that rests on
+image.ref: a digest only a pull request to main can change. scanx used to
+run the mutable `:main` tag instead, which any dispatch of the image build
+could move; it runs image.ref's digest now. The deprecated Makefile include
+still pulls by tag. main itself takes a
+change with no approving review today, so the anchor is as strong as the
+repository's branch rules. Boundary (1) does not: it is
 trust-on-first-use over HTTPS, pinned by ref, and there is no anchor available
 before the toolkit is bootstrapped (F-5). Boundary (4) is defended in the
 client, and a client is not where isolation can be enforced -- per-tenant
