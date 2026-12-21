@@ -16,18 +16,19 @@
 # image build, from any branch, moves that tag. image.ref changes only in a
 # release pull request, on a main that takes nothing without one, and the
 # clone follows main. A new image reaches scanx with the release that names
-# it; to try another before then, name it: __GHST_IMAGE=<ref> on the command
-# line or in the environment.
+# it; to try another before then, name it: __GHST_IMAGE=<ref>, or
+# __GHST_IMAGE_TAG=<tag> for ghcr.io/avarko/gh-security-toolkit:<tag>, on the
+# command line or in the environment.
 ifneq ($(SCANX_HOME),)
 __GHST_VERSION ?= scanx
-ifeq ($(origin __GHST_IMAGE),undefined)
+ifeq ($(origin __GHST_IMAGE)$(origin __GHST_IMAGE_TAG),undefinedundefined)
 __GHST_IMAGE_TAG ?= image.ref
 __GHST_SCANX_IMAGE := $(shell grep -v -E '^[[:space:]]*(\#|$$)' "$(SCANX_HOME)/image.ref" 2>/dev/null | head -n 1 | tr -d '[:space:]')
 ifeq ($(shell printf '%s\n' '$(__GHST_SCANX_IMAGE)' | grep -Ex 'ghcr\.io/avarko/gh-security-toolkit@sha256:[0-9a-f]{64}'),)
 $(error $(SCANX_HOME)/image.ref does not name the scanner image by digest: '$(__GHST_SCANX_IMAGE)'. Run: scanx update)
 endif
 __GHST_IMAGE := $(__GHST_SCANX_IMAGE)
-else
+else ifneq ($(origin __GHST_IMAGE),undefined)
 # Named by hand: shown as itself, with stamps of its own.
 __GHST_IMAGE_TAG ?= $(__GHST_IMAGE)
 endif
@@ -56,7 +57,8 @@ __GHST_SUBMAKE_ARGS = --no-print-directory -f $(if $(SCANX_HOME),$(__GHST_SELF),
 # Image tag, which defaults to the makefile version but is separate on
 # purpose: testing this makefile from a branch does not imply an image
 # published under that branch's name. Set __GHST_IMAGE_TAG to point at a
-# different image than the makefile came from.
+# different image than the makefile came from. Under scanx the default is not
+# a tag but the digest in image.ref (above); naming a tag here overrides it.
 __GHST_IMAGE_TAG ?= $(__GHST_VERSION)
 __GHST_IMAGE ?= ghcr.io/avarko/gh-security-toolkit:$(__GHST_IMAGE_TAG)
 __GHST_DOCKER_CMD ?= docker
@@ -350,8 +352,11 @@ __GHST_IMAGE_CONFIRMED := $(HOME)/.cache/gh-security-toolkit/.image-confirmed-$(
 # remembers the last one pulled, so that the one a release replaces can be
 # removed, as a moved tag's old image is, unless something tags it. Docker's
 # containerd store lists an image pulled by digest under its digest reference
-# in RepoTags too, so only a name without @ counts as a tag.
-__GHST_IMAGE_PINNED := $(HOME)/.cache/gh-security-toolkit/.image-pinned-$(subst /,_,$(__GHST_IMAGE_TAG))
+# in RepoTags too, so only a name without @ counts as a tag. One record per
+# scanx clone, so that two clones on different releases (a worktree on a
+# release branch) do not remove each other's image; outside scanx nothing is
+# removed, since jobs on a shared self-hosted runner may pin different ones.
+__GHST_IMAGE_PINNED := $(HOME)/.cache/gh-security-toolkit/.image-pinned-$(subst /,_,$(__GHST_IMAGE_TAG))$(if $(SCANX_HOME),-$(subst /,_,$(SCANX_HOME)))
 
 # What the banner and the Semgrep target need to know about the image, taken
 # with one `docker image inspect` per run and kept in a file for the rest of
@@ -401,6 +406,7 @@ __ghst-image-ensure:
 				exit 1; \
 			fi; \
 			prev=$$(cat "$(__GHST_IMAGE_PINNED)" 2>/dev/null || true); \
+			[ -n "$(SCANX_HOME)" ] || prev=""; \
 			case "$$prev" in *@sha256:*) \
 				if [ "$$prev" != '$(__GHST_IMAGE)' ] \
 					&& tags=$$($(__GHST_DOCKER_CMD) image inspect "$$prev" --format '{{join .RepoTags " "}}' 2>/dev/null); then \

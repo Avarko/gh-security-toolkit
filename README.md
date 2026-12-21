@@ -335,7 +335,7 @@ Nothing is bundled: `trivy.yaml` and `.trivyignore` are files you write in your 
 Every Trivy scan begins by saying what it ran:
 
 ```
-==> gh-security-toolkit: image 'main' published 2026-09-04 (newest as of 3 h ago), digest sha256:38a4dce76a2a, revision 2b8427fa9c17
+==> gh-security-toolkit: image 'image.ref' published 2026-09-04 (pinned by digest), digest sha256:38a4dce76a2a, revision 2b8427fa9c17
 ==> trivy-incremental-dbs: main 2026-09-06, java 2026-09-06, newest as of 3 h ago, helper helper-v1.1.0
 🔍 Scanning image my-app:local (offline mode)...
 ```
@@ -381,9 +381,13 @@ inside the image and the database cache in detail, without running a scan.
 
 Two things are worth knowing about the pin:
 
-- Pinning the include to a release tag pins the scan commands, not the scanner.
-  Only a `main` image is published, so the image can change under a fixed
-  include. When the two differ, every scan says so.
+- With the legacy include, pinning it to a release tag pins the scan commands,
+  not the scanner: the include runs the `main` image, which can change under a
+  fixed include. When the two differ, every scan says so. scanx and the CI
+  workflows run the digest in `image.ref` instead.
+- Upgrading to a scanx that pins `image.ref` leaves the `:main` image it used
+  before in Docker; `docker rmi ghcr.io/avarko/gh-security-toolkit:main` drops
+  it if you do not scan with it by hand.
 - An image published before provenance labelling reports its tool versions as
   `unknown`. Pull it again once a labelled image exists.
 
