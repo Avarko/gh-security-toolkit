@@ -100,9 +100,10 @@ the copies differ.
 **Which artifacts are trusted.** Anyone who can run a workflow in the
 repository, on any branch, or a fork's pull request where fork workflows run,
 can upload an artifact of any name. So the artifacts taken from other runs --
-the Pages site data and the findings baseline -- are only those of earlier
-runs of this repository on its default branch (`head_branch`,
-`repository_id` and `head_repository_id` checked, the current run excluded),
+the Pages site data and the findings baseline -- are only those of runs of
+this repository on its default branch (`head_branch`, `repository_id` and
+`head_repository_id` checked; the baseline also excludes the current run),
+and `publish: pages` itself runs on the default branch only,
 and the site data is restored only if it holds nothing but `data/`
 (`lib/pages/restore-history.sh`); anything else would be deployed. Hand-overs
 between the jobs of one run are passed by artifact id, so two calls in one run
