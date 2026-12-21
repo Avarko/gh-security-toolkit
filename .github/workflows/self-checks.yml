@@ -87,8 +87,8 @@ jobs:
   # poisoning, and, with the token, commits that are not on the action's own
   # repository (impostor commits), refs that name both a tag and a branch,
   # and actions with known advisories. The checks above cover a few of these
-  # by hand; this covers the rest. Nothing is ignored inline: every finding
-  # shows, and the job fails on those of medium or high confidence.
+  # by hand; this covers the rest. Nothing is ignored inline: what zizmor
+  # reports shows, and the job fails on any finding not accepted by name.
   zizmor:
     name: Workflow audit (zizmor)
     runs-on: ubuntu-24.04
@@ -115,9 +115,8 @@ jobs:
           "$RUNNER_TEMP/zizmor/zizmor" --version
 
       # Every finding, as annotations on the workflow files; this step never
-      # fails. Nothing is ignored inline, so what zizmor finds stays visible
-      # (release.yml's checkout keeps its token to push the tags, and is
-      # reported for it).
+      # fails on findings (a zizmor error still fails it). Nothing is ignored
+      # inline, so what zizmor reports stays visible.
       - name: Audit the workflows
         env:
           # The online audits (impostor-commit, ref-confusion,
@@ -125,13 +124,39 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: '"$RUNNER_TEMP/zizmor/zizmor" --format github --no-progress --no-exit-codes .'
 
-      # The job fails on the findings zizmor is at least fairly sure of
-      # (medium or high confidence); low-confidence ones are the annotations
-      # above only.
-      - name: Fail on findings of medium or high confidence
+      # The job fails on every finding except the accepted ones named here,
+      # which still show above. A confidence or severity threshold would
+      # also pass real problems: github-env and cache-poisoning in a
+      # publishing workflow are high severity with low confidence, and so is
+      # a new checkout that forgets persist-credentials: false.
+      #
+      # Accepted:
+      #   artipacked in release.yml: the release job's checkout keeps its
+      #   token to push the tags, and uploads no artifact.
+      - name: Fail on findings not accepted
         env:
           GH_TOKEN: ${{ github.token }}
-        run: '"$RUNNER_TEMP/zizmor/zizmor" --format plain --no-progress --min-confidence medium .'
+          ACCEPTED: |
+            artipacked .github/workflows/release.yml
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/zizmor/zizmor" --format json --no-progress --no-exit-codes --quiet . > "$RUNNER_TEMP/zizmor.json"
+          python3 -I - "$RUNNER_TEMP/zizmor.json" <<'PY'
+          import json, os, sys
+          accepted = {tuple(line.split()) for line in os.environ["ACCEPTED"].splitlines() if line.strip()}
+          failed = 0
+          for f in json.load(open(sys.argv[1])):
+              paths = {l["symbolic"]["key"]["Local"]["verbatim_path"].removeprefix("./")
+                       for l in f["locations"]
+                       if l["symbolic"]["kind"] == "Primary" and "Local" in l["symbolic"]["key"]}
+              if all((f["ident"], p) in accepted for p in paths) and paths:
+                  print(f"accepted: {f['ident']} in {', '.join(sorted(paths))}")
+                  continue
+              failed += 1
+              print(f"::error::zizmor {f['ident']} ({f['determinations']['severity']}, "
+                    f"confidence {f['determinations']['confidence']}) in {', '.join(sorted(paths)) or '?'}")
+          sys.exit(1 if failed else 0)
+          PY
 
   dashboard:
     name: Dashboard
