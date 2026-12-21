@@ -533,9 +533,11 @@ The same shape for every workflow:
 
 Recommended in the calling repository as well:
 
-- **Publish from the default branch.** `publish: pages` refuses any other
-  branch: the history is trusted only from default-branch runs. Use
-  `publish: artifact` elsewhere.
+- **Publish from the default branch, from push, schedule or
+  workflow_dispatch runs.** `publish: pages` refuses any other branch: the
+  history is trusted only from default-branch runs. A `pull_request_target`
+  or `workflow_run` run also reports the default branch while it may carry a
+  fork's code; do not publish from those. Use `publish: artifact` elsewhere.
 - **One publish at a time.** Each Pages publish starts from the newest site
   data and replaces it; two that overlap both start from the same history,
   and the later deploy drops the other's scan. Give the calling jobs of
