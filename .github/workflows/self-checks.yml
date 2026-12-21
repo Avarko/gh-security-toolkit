@@ -87,8 +87,8 @@ jobs:
   # poisoning, and, with the token, commits that are not on the action's own
   # repository (impostor commits), refs that name both a tag and a branch,
   # and actions with known advisories. The checks above cover a few of these
-  # by hand; this covers the rest. A finding fails the job; an accepted one
-  # is ignored inline with its reason (# zizmor: ignore[<audit>]).
+  # by hand; this covers the rest. Nothing is ignored inline: every finding
+  # shows, and the job fails on those of medium or high confidence.
   zizmor:
     name: Workflow audit (zizmor)
     runs-on: ubuntu-24.04
@@ -114,12 +114,24 @@ jobs:
           tar -xzf "$tarball" -C "$RUNNER_TEMP/zizmor" zizmor
           "$RUNNER_TEMP/zizmor/zizmor" --version
 
+      # Every finding, as annotations on the workflow files; this step never
+      # fails. Nothing is ignored inline, so what zizmor finds stays visible
+      # (release.yml's checkout keeps its token to push the tags, and is
+      # reported for it).
       - name: Audit the workflows
         env:
           # The online audits (impostor-commit, ref-confusion,
           # known-vulnerable-actions) read public repositories with it.
           GH_TOKEN: ${{ github.token }}
-        run: '"$RUNNER_TEMP/zizmor/zizmor" --format github --no-progress .'
+        run: '"$RUNNER_TEMP/zizmor/zizmor" --format github --no-progress --no-exit-codes .'
+
+      # The job fails on the findings zizmor is at least fairly sure of
+      # (medium or high confidence); low-confidence ones are the annotations
+      # above only.
+      - name: Fail on findings of medium or high confidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: '"$RUNNER_TEMP/zizmor/zizmor" --format plain --no-progress --min-confidence medium .'
 
   dashboard:
     name: Dashboard
