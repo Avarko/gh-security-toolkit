@@ -36,7 +36,7 @@ updates:
           - "*"
     ignore:
       # The toolkit's workflows call each other only by local path
-      # (./.github/workflows/...); scripts/check-no-actions.py fails the
+      # ($/.github/workflows/...); scripts/check-no-actions.py fails the
       # build on a reference by name. Nothing for Dependabot to move.
 
       # jbangdev/setup-jbang was ignored here for one commit and then deleted

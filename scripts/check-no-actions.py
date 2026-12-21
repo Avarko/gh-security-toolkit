@@ -11,7 +11,7 @@ calling an action.yml it contains. So there is none, and this keeps it so:
 1. No action.yml or action.yaml anywhere in the repository. Any directory
    with one is callable as Avarko/gh-security-toolkit/<dir>@<ref>.
 2. No workflow refers to Avarko/gh-security-toolkit by owner and name: the
-   toolkit's own workflows call each other with ./.github/workflows/..., and
+   toolkit's own workflows call each other with $/.github/workflows/..., and
    check out the toolkit's code with job.workflow_repository and
    job.workflow_sha, the commit the caller pinned.
 3. The privileged jobs (history, deploy, cleanup) of security-scan.yml and
@@ -57,7 +57,7 @@ def main():
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if re.match(r"^\s*(-\s*)?uses:\s*['\"]?avarko/gh-security-toolkit/", line, re.IGNORECASE):
                 problems.append(f"{path.relative_to(ROOT)}:{number}: refers to the toolkit by name; "
-                                "use ./.github/workflows/... or job.workflow_sha")
+                                "use $/.github/workflows/... or job.workflow_sha")
 
         doc = load(path.name)
         triggers = doc.get(True, doc.get("on")) or {}
