@@ -476,8 +476,25 @@ jobs:
     outputs:
       handoff-id: ${{ steps.handoff.outputs.artifact-id }}
     steps:
-      # The same choice as security-scan.yml's history job: an earlier run
-      # of this repository on its default branch.
+      # As in security-scan.yml: the edited copy must come from the default
+      # branch, or later runs would not trust it while the replace job below
+      # deleted the copies they do.
+      - name: Refuse a branch other than the default one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BRANCH" ]; then
+            BRANCH=$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.default_branch')
+          fi
+          if [ "$GITHUB_REF" != "refs/heads/$BRANCH" ]; then
+            echo "::error::DELETE_SCAN runs on the default branch ($BRANCH) only, not on $GITHUB_REF."
+            exit 1
+          fi
+
+      # The same choice as security-scan.yml's history job: a run of this
+      # repository on its default branch.
       - name: Find the newest site data
         id: find
         env:
