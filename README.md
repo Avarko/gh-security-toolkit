@@ -251,10 +251,13 @@ affected.
 Every `scanx scan`, `scanx db` and `scanx provenance` starts with
 "Checking for updates...": it fetches its own clone, moves it to the newest
 release (a `vX.Y.Z` tag on `main`) and restarts itself if anything changed.
-`scanx version` names the release. A clone installed on `main` moves to the
-newest release on its first check and stays on releases from then on, in a
-detached HEAD: it moves only forward, to a release that contains the one it
-is on, so a tag put on an older commit is passed over. Until a release of
+`scanx version` names the release. "Newest" is the release furthest along
+`main`, not the highest number, so a tag put on an older commit is passed
+over whatever its version. A clone installed on `main` moves to that release
+on its first check and stays on releases from then on, in a detached HEAD,
+moving only forward. A clone with local commits on `main`, or in the middle of
+a bisect or rebase, is reported and left as it is; a shallow clone is not
+updated (`git fetch --unshallow` fixes that). Until a release of
 scanx that does this exists, a clone on `main` follows `main` as before.
 The scanner image is the one the clone's `image.ref` names by digest, the
 image the CI workflows of the same commit run; it changes only with a release
