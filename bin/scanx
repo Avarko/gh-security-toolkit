@@ -22,12 +22,13 @@ Usage: scanx <command> [--no-progress] [NAME=value ...]
                                      so pipes, captures and CI are unaffected anyway.
 
 Scans (run in the current directory):
-  scanx scan                         Full scan: trivy fs + trivy config + semgrep
+  scanx scan                         Full scan: trivy fs + trivy config + semgrep + zizmor
   scanx scan trivy fs                Dependencies and secrets in the working tree
   scanx scan trivy config            IaC misconfigurations (Terraform, Dockerfile, K8s, ...)
   scanx scan trivy img <image>       A local Docker image (name:tag)
   scanx scan trivy artifact <path>   A built artifact (jar, war, ear, directory)
   scanx scan semgrep                 Code (SAST); needs network for semgrep.dev rulesets
+  scanx scan zizmor                  GitHub Actions workflows (zizmor, offline audits)
   scanx scan trufflehog              Secrets in the working tree (TruffleHog)
   scanx scan trufflehog staged       Secrets in what the next commit would add
 
@@ -67,7 +68,7 @@ Trailing NAME=value arguments are passed to make, e.g.
 
 Project configuration is read from the repository root: trivy.yaml,
 .trivyignore (or .trivyignore.yaml when trivy.yaml names it as ignorefile),
-.semgrep.yaml, .semgrepignore, .trufflehogignore.
+.semgrep.yaml, .semgrepignore, .trufflehogignore, .github/zizmor.yml.
 EOF
 }
 
@@ -452,6 +453,7 @@ case $cmd in
 			shift
 			case $sub in
 				semgrep) target=sec/scan/semgrep ;;
+				zizmor) target=sec/scan/zizmor ;;
 				trufflehog)
 					target=sec/scan/trufflehog
 					if [ $# -gt 0 ] && [ "$1" = staged ]; then
@@ -488,7 +490,7 @@ case $cmd in
 						*) die "unknown trivy scan '$kind' (fs, config, img, artifact)" ;;
 					esac
 					;;
-				*) die "unknown scan '$sub' (trivy, semgrep, trufflehog)" ;;
+				*) die "unknown scan '$sub' (trivy, semgrep, zizmor, trufflehog)" ;;
 			esac
 		fi
 		;;

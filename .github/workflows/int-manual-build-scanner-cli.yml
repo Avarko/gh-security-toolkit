@@ -41,6 +41,7 @@ jobs:
       ver_cosign: ${{ steps.cosign.outputs.ver_cosign }}
       ver_crane: ${{ steps.crane.outputs.ver_crane }}
       ver_semgrep: ${{ steps.semgrep.outputs.ver_semgrep }}
+      ver_zizmor: ${{ steps.zizmor.outputs.ver_zizmor }}
       helper_version: ${{ steps.db-helper.outputs.helper_version }}
       binaries_sha256: ${{ steps.handoff.outputs.sha256 }}
     steps:
@@ -491,6 +492,46 @@ jobs:
             rm -f trufflehog
           done
 
+      # zizmor, the GitHub Actions workflow auditor (scanx scan zizmor; the
+      # self-check runs the same version, and check-tool-pins.py fails when
+      # the two differ). Rust, so there is no `go version -m`, and it is not
+      # built with cargo-auditable, so Trivy sees nothing in the binary: a
+      # candidate is checked by scanning Cargo.lock at its tag (AGENTS.md,
+      # "Pinned components"). Pinned by version and the sha256 of each
+      # tarball, which are the release's own asset digests. The releases
+      # carry GitHub's release attestation rather than a Sigstore signature
+      # cosign could check here, so the hashes are the check.
+      - name: Resolve zizmor
+        id: zizmor
+        env:
+          CONTEXT: ${{ env.CONTEXT }}
+        run: |
+          set -euo pipefail
+          CONTEXT="${CONTEXT}"
+
+          # v1.33.1 (2026-11-22): Cargo.lock and uv.lock at the tag have no
+          # known vulnerability (Trivy, 2026-12-21). Dynamically linked
+          # against glibc (2.34 or newer) and libgcc_s, both in the base.
+          ver_zizmor=v1.33.1
+          sha_zizmor_amd64=3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
+          sha_zizmor_arm64=aa487c792a7cbbe86e4f8dccd3b66de33b3b51813c090aaa0842d7ea08a3fc35
+          echo "ver_zizmor=$ver_zizmor" >> "$GITHUB_OUTPUT"
+
+          for arch in amd64 arm64; do
+            case $arch in
+              amd64) triple=x86_64-unknown-linux-gnu ;;
+              arm64) triple=aarch64-unknown-linux-gnu ;;
+            esac
+            tarball="zizmor-${triple}.tar.gz"
+            echo "Downloading zizmor for $arch: $tarball"
+            curl -fsSL "https://github.com/zizmorcore/zizmor/releases/download/${ver_zizmor}/${tarball}" -o "$tarball"
+            expected_var="sha_zizmor_${arch}"
+            echo "${!expected_var}  ${tarball}" | sha256sum -c -
+            tar -xzf "$tarball" zizmor
+            install -m 0755 zizmor "${CONTEXT}/verified-binaries/linux-${arch}/zizmor"
+            rm -f zizmor "$tarball"
+          done
+
       # Semgrep is Python: the semgrep wheel and every dependency's, from PyPI,
       # each checked against the hashes in cli/semgrep/requirements.txt
       # (--require-hashes). Wheels only, so no package's build code runs here,
@@ -795,6 +836,7 @@ jobs:
             CRANE_VER=${{ needs.prepare.outputs.ver_crane }}
             HELPER_VER=${{ needs.prepare.outputs.helper_version }}
             SEMGREP_VER=${{ needs.prepare.outputs.ver_semgrep }}
+            ZIZMOR_VER=${{ needs.prepare.outputs.ver_zizmor }}
           # No layer cache: what is built here is a handful of COPYs onto
           # a base that arrives by digest, so there is nothing worth caching.
 
@@ -813,6 +855,9 @@ jobs:
           docker run --rm "$IMAGE" trivy --version
           # The unpacked TruffleHog: a broken unpack must not get tagged.
           docker run --rm --network=none --user 12345:12345 -e HOME=/tmp "$IMAGE" trufflehog --version
+          # zizmor links the base's glibc and libgcc_s; a base without them
+          # must not get tagged either.
+          docker run --rm --network=none --user 12345:12345 -e HOME=/tmp "$IMAGE" zizmor --version
 
       # A matrix job's outputs overwrite each other, so each digest travels
       # as a file of its own.

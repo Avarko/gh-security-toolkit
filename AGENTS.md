@@ -39,7 +39,8 @@ was newest on build day without anyone looking.
 | Scanner image used by the CI workflows | `image.ref` (repository root) | image digest, changed only by a release pull request; `release.yml` checks its build provenance and tags it (see SECURITY.md, Releasing) |
 | trivy-db-helper | newest `helper-vX.Y.Z` in ghcr.io/avarko/trivy-incremental-dbs | cosign keyless signature from its release-helper.yml (that tag or main) carrying `release=<that tag>`, which helpers before helper-v1.3.2 lack; the binary's version stamp must name the tag; checksums in the artifact |
 | OS layer (Wolfi packages) | `cli/apko.yaml` + `cli/apko.lock.json` | every package by version and checksum, verified against the committed Wolfi key (`cli/wolfi-signing.rsa.pub`); the build refuses a lock that does not match the config. `make image/lock` re-resolves to the newest packages |
-| zizmor (self-check only) | `self-checks.yml` `ver_zizmor` | version + sha256 (amd64); `check-tool-pins.py` reports it behind upstream like the others |
+| zizmor (image) | `int-manual-build-scanner-cli.yml` `ver_zizmor` | version + sha256 per arch (upstream's asset digests; GitHub release attestation, no Sigstore signature) |
+| zizmor (self-check) | `self-checks.yml` `ver_zizmor` | must equal the image's; the script fails otherwise |
 | apko (build only) | `int-manual-build-scanner-cli.yml` `ver_apko`; `.mise.toml` locally | version + sha256, Chainguard-signed checksums |
 
 Before proposing a bump, check the candidate rather than its changelog:
@@ -81,8 +82,13 @@ and fails if any ELF file in the Semgrep tree searches for libraries outside
 that tree (absolute, empty or escaping `$ORIGIN/..` entries) or names one by
 path. Never mount a scanned repository at `/src`.
 
+zizmor is Rust and not built with cargo-auditable, so neither `go version
+-m` nor Trivy sees anything in the binary. Check a candidate by running step 2
+on its source at the tag (`Cargo.lock`, `uv.lock`) instead, and pin the
+release's own asset digests per arch.
+
 Moving the image's Trivy means moving the self-check's scanner in the same
-commit. CI scans run the image's own tools, so there is no separate CI pin.
+commit, and likewise for zizmor. CI scans run the image's own tools, so there is no separate CI pin.
 
 ## Core Concept: Channels
 

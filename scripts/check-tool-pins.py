@@ -39,6 +39,7 @@ BUILD_PINS = {
     "trufflehog": "trufflesecurity/trufflehog",
     "apko": "chainguard-dev/apko",
     "upx": "upx/upx",
+    "zizmor": "zizmorcore/zizmor",
 }
 
 STABLE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
@@ -80,9 +81,6 @@ def main() -> int:
     for name, repo in BUILD_PINS.items():
         pins.append((name, repo, pinned(build, rf"^\s*ver_{name}=(v[\d.]+)\s*$", name),
                      BUILD.relative_to(ROOT)))
-    pins.append(("zizmor", "zizmorcore/zizmor",
-                 pinned(SELF_CHECKS.read_text(), r"^\s*ver_zizmor=(v[\d.]+)\s*$", "zizmor"),
-                 SELF_CHECKS.relative_to(ROOT)))
     pins.append(("semgrep", "semgrep/semgrep",
                  "v" + pinned(SEMGREP_LOCK.read_text(), r"^semgrep==([\d.]+)$", "semgrep"),
                  SEMGREP_LOCK.relative_to(ROOT)))
@@ -92,6 +90,15 @@ def main() -> int:
     image_trivy = pins[0][2]
     if scanner != image_trivy:
         print(f"FAIL self-check scans with Trivy {scanner} but the image ships {image_trivy}; "
+              f"move {SELF_CHECKS.relative_to(ROOT)} with the image")
+        failed = True
+
+    # The self-check's zizmor audits this repository's workflows and the
+    # image's audits everyone else's; the same findings either way.
+    self_zizmor = pinned(SELF_CHECKS.read_text(), r"^\s*ver_zizmor=(v[\d.]+)\s*$", "self-check zizmor")
+    image_zizmor = next(have for name, _, have, _ in pins if name == "zizmor")
+    if self_zizmor != image_zizmor:
+        print(f"FAIL self-check runs zizmor {self_zizmor} but the image ships {image_zizmor}; "
               f"move {SELF_CHECKS.relative_to(ROOT)} with the image")
         failed = True
 
