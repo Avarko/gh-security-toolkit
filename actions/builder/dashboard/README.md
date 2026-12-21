@@ -8,7 +8,7 @@ Builds the React+Remix security dashboard SPA from the `dashboard/` sources bund
 - name: Build Dashboard
   uses: Avarko/gh-security-toolkit/actions/builder/dashboard@641fcb1e947bcecf262c7f3a7e1526fb8265edd1  # v2.2.1
   with:
-    node-version: '24'  # Optional, defaults to 24
+    node-version: '>=26.15.1'  # Optional; the selected version must be at least 26.15.1
 ```
 
 ## Outputs
@@ -17,8 +17,8 @@ Builds the React+Remix security dashboard SPA from the `dashboard/` sources bund
 
 ## Build Process
 
-1. Setup Node.js (default: v24)
-2. Install dependencies (`npm ci`)
+1. Set up Node.js (minimum: 26.15.1)
+2. Install dependencies (`npm ci --engine-strict`)
 3. Build Remix app in SPA mode (`npm run build`)
 4. Upload `dist/` as artifact
 
