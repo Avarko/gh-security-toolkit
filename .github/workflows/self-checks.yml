@@ -127,8 +127,13 @@ jobs:
       # The job fails on every finding except the accepted ones named here,
       # which still show above. A confidence or severity threshold would
       # also pass real problems: github-env and cache-poisoning in a
-      # publishing workflow are high severity with low confidence, and so is
-      # a new checkout that forgets persist-credentials: false.
+      # publishing workflow are high severity with low confidence, and a new
+      # checkout that forgets persist-credentials: false is medium with low.
+      # Each entry is an audit, a file and a severity, and accepts one
+      # finding: a second one in the same file, or the same one grown more
+      # severe (artipacked is high once the job uploads an artifact), fails.
+      # --strict-collection fails on a workflow zizmor cannot parse rather
+      # than skipping it with a warning.
       #
       # Accepted:
       #   artipacked in release.yml: the release job's checkout keeps its
@@ -137,20 +142,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ACCEPTED: |
-            artipacked .github/workflows/release.yml
+            artipacked .github/workflows/release.yml Medium
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/zizmor/zizmor" --format json --no-progress --no-exit-codes --quiet . > "$RUNNER_TEMP/zizmor.json"
+          "$RUNNER_TEMP/zizmor/zizmor" --format json --no-progress --no-exit-codes --strict-collection . > "$RUNNER_TEMP/zizmor.json"
           python3 -I - "$RUNNER_TEMP/zizmor.json" <<'PY'
           import json, os, sys
-          accepted = {tuple(line.split()) for line in os.environ["ACCEPTED"].splitlines() if line.strip()}
+          accepted = [tuple(line.split()) for line in os.environ["ACCEPTED"].splitlines() if line.strip()]
           failed = 0
           for f in json.load(open(sys.argv[1])):
               paths = {l["symbolic"]["key"]["Local"]["verbatim_path"].removeprefix("./")
                        for l in f["locations"]
                        if l["symbolic"]["kind"] == "Primary" and "Local" in l["symbolic"]["key"]}
-              if all((f["ident"], p) in accepted for p in paths) and paths:
-                  print(f"accepted: {f['ident']} in {', '.join(sorted(paths))}")
+              key = (f["ident"], ", ".join(sorted(paths)), f["determinations"]["severity"])
+              if len(paths) == 1 and key in accepted:
+                  accepted.remove(key)
+                  print(f"accepted: {' '.join(key)}")
                   continue
               failed += 1
               print(f"::error::zizmor {f['ident']} ({f['determinations']['severity']}, "
