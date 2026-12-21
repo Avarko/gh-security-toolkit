@@ -82,6 +82,25 @@ scanx version | help
 Trailing `NAME=value` arguments are passed to make, e.g.
 `scanx scan trivy fs __GHST_TRIVY_TIMEOUT=10m`.
 
+> **Scan the image too, not only the repository.** `scanx scan` reads the
+> working tree: dependency manifests and lockfiles, IaC, code, workflows. What
+> a container image adds is invisible to it: the base image's operating
+> system packages (glibc, openssl, ...), and anything a Dockerfile downloads
+> or installs. A repository can scan clean while the image built from it
+> carries fixable highs. If the project builds an image, build it and scan
+> that as well:
+>
+> ```bash
+> docker build -t my-app:scan .
+> scanx scan trivy img my-app:scan
+> ```
+>
+> For this toolkit itself the image is the scanner, and its OS packages are
+> fixed only in `cli/apko.lock.json`, which Trivy cannot read:
+> `scanx scan trivy img ghcr.io/avarko/gh-security-toolkit:main` (or the
+> image a local build produced). The published image went stale this way
+> once, with fixed glibc highs that no repository scan could see.
+
 ### Environment
 
 | Variable | Effect |
