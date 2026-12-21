@@ -119,7 +119,12 @@ on:
         required: false
         default: ""
       runner:
-        description: "Runner label for the scan job, for example ubuntu-24.04-arm to scan an arm64 image natively. The other jobs run on ubuntu-24.04."
+        description: "Runner label for the scan job, for example ubuntu-24.04-arm to scan an arm64 image natively, or ubuntu-24.04-firewall for GitHub's egress firewall (technical preview; see the README). The other jobs run on support-runner."
+        type: string
+        required: false
+        default: "ubuntu-24.04"
+      support-runner:
+        description: "Runner label for the jobs other than scan: baseline and notify. Set it, and runner, to ubuntu-24.04-firewall to put every job behind GitHub's egress firewall (technical preview; see the README)."
         type: string
         required: false
         default: "ubuntu-24.04"
@@ -147,8 +152,9 @@ jobs:
   baseline:
     name: Previous findings
     if: inputs.channel != ''
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.support-runner }}
     permissions:
+      contents: read
       actions: read
     outputs:
       found: ${{ steps.find.outputs.found }}
@@ -334,8 +340,9 @@ jobs:
     # has-previous is set once findings.json exists, whether or not fail-on
     # then fails the scan job.
     if: ${{ !cancelled() && needs.scan.outputs.has-previous != '' }}
-    runs-on: ubuntu-24.04
-    permissions: {}
+    runs-on: ${{ inputs.support-runner }}
+    permissions:
+      contents: read
     steps:
       - name: Check out this toolkit at the pinned commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
