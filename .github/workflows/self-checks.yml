@@ -99,8 +99,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # The image's zizmor, by the same version and sha256 (the image build
-      # has the reasons); check-tool-pins.py fails when the two differ.
+      # The image's zizmor, by the same version and amd64 sha256 (the image
+      # build has the reasons); check-tool-pins.py fails when the versions
+      # differ.
       - name: Install zizmor
         run: |
           set -euo pipefail
