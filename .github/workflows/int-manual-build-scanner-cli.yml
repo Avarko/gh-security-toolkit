@@ -95,6 +95,16 @@ jobs:
           # on the day of the build into the image, unreviewed. See "Pinned
           # components" in AGENTS.md before bumping.
           #
+          # v3.1.7 replaced v3.1.6, which still carried klauspost/compress
+          # v1.20.1 (CVE-2026-116591, high) and x/net v0.62.0 (CVE-2026-97044,
+          # -97047): 6 known highs against 9, on both architectures. Still
+          # built with go1.27.3, so the six left are its stdlib's
+          # (CVE-2026-97044, -97047, -97048, -97049, -97050, -97053; fixed in
+          # 1.27.5, accepted in .trivyignore until a cosign built with it).
+          # Checked against every verify listed below, with the same results
+          # as v3.1.6: all pass, a wrong identity or release= is refused.
+          # trivy-incremental-dbs moves to the same release.
+          #
           # v3.1.6 (2026-11-25) replaced v3.1.4, whose x/net v0.61.0 carried
           # CVE-2026-78661 (high, fixed in v0.62.0), the image's only fixable
           # high in a Go binary. v3.1.6 is built with go1.27.3 and x/net
@@ -108,9 +118,9 @@ jobs:
           # apko; all pass, and a wrong identity is still refused. Pinned at 7
           # days old, short of the three-week rule, because it removes that
           # high.
-          ver_cosign=v3.1.6
-          sha_cosign_amd64=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
-          sha_cosign_arm64=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
+          ver_cosign=v3.1.7
+          sha_cosign_amd64=51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
+          sha_cosign_arm64=c84ae4e7cf6e53144927a255cc74f160d737d916332d2e78eec681ec33b90977
           echo "ver_cosign=$ver_cosign" >> "$GITHUB_OUTPUT"
 
           # Sigstore TUF bootstrap: the key every cosign binary below is
