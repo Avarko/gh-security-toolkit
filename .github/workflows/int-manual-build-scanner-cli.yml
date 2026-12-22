@@ -747,8 +747,8 @@ jobs:
       # pinned hash is also checked against checksums.txt as Chainguard's
       # release workflow signed it. v1.5.24 (2026-12-21) replaced v1.5.0,
       # whose go1.27.4 and x/net v0.62.0 carry Go's December highs (six:
-      # CVE-2026-97044, -97048, -97049, -97050, -97053, fixed in go1.27.5 and
-      # x/net v0.64.0). v1.5.24 is built with go1.27.5, x/net v0.65.0, x/crypto
+      # CVE-2026-97044 in both, -97048, -97049, -97050 and -97053 in the
+      # stdlib; fixed in go1.27.5 and x/net v0.64.0). v1.5.24 is built with go1.27.5, x/net v0.65.0, x/crypto
       # v0.62.0 and compress v1.20.5 on both architectures, and Trivy finds no
       # high or critical in it. Pinned at one day old, an exception to the
       # three-week rule for those highs, as v1.5.0 was. Its lock of apko.yaml
