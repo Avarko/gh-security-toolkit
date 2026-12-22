@@ -124,6 +124,15 @@ jobs:
             TIMESTAMPS="${INPUT_SCAN_TIMESTAMPS}"
             CONFIRM="${INPUT_CONFIRM_DELETION}"
 
+            # Checked before anything is printed or written to GITHUB_OUTPUT:
+            # a line break would start a workflow command in the log or a
+            # line of its own in the outputs (delete_mode=all), and the list
+            # check below reads only the first line.
+            if [[ "$CHANNEL" == *[$'\n\r']* || "$TIMESTAMPS" == *[$'\n\r']* ]]; then
+              echo "::error::scan_channel and scan_timestamps must be one line"
+              exit 1
+            fi
+
             echo "Channel: $CHANNEL"
             echo "Timestamps: $TIMESTAMPS"
 
