@@ -482,10 +482,12 @@ jobs:
           # version and the sha256 of the runner's (amd64) tarball; upstream
           # publishes no signatures, so the hash is the check. upx -d only
           # rewrites the file, whatever architecture it is for; nothing
-          # unpacked runs here. v5.3.0 (2026-10-28) rather than v5.3.1 (six
-          # days old when pinned), for the three-week rule.
-          ver_upx=v5.3.0
-          sha_upx_amd64=79cea8a50b6fa102d10c7b79a419cd77dead3cc2d78661de2dc5e5815dc505c1
+          # unpacked runs here. v5.3.1 (2026-11-26) replaced v5.3.0, held back
+          # for the three-week rule; it unpacks v3.100.2 to the same bytes on
+          # both architectures (the unpacked hashes above, checked with both
+          # versions before the bump), so the image does not change.
+          ver_upx=v5.3.1
+          sha_upx_amd64=a559745c9de96101f77cab4a71c396556181b748fcade73e51cc5a6268dcecad
           upx_dir="upx-${ver_upx#v}-amd64_linux"
           curl -fsSL "https://github.com/upx/upx/releases/download/${ver_upx}/${upx_dir}.tar.xz" -o upx.tar.xz
           echo "${sha_upx_amd64}  upx.tar.xz" | sha256sum -c -
@@ -743,17 +745,26 @@ jobs:
 
       # Pinned by version and sha256 like every other tool here, and the
       # pinned hash is also checked against checksums.txt as Chainguard's
-      # release workflow signed it. v1.5.0 (2026-11-12) replaced v1.4.11, built
-      # with go1.27.0 and carrying six highs (x/net v0.59.0 and the Go 1.27.0
-      # stdlib); v1.5.0 is built with go1.27.4 and Trivy finds none. Pinned
-      # at one day old, an exception to the three-week rule for that reason.
+      # release workflow signed it. v1.5.24 (2026-12-21) replaced v1.5.0,
+      # whose go1.27.4 and x/net v0.62.0 carry Go's December highs (six:
+      # CVE-2026-97044, -97048, -97049, -97050, -97053, fixed in go1.27.5 and
+      # x/net v0.64.0). v1.5.24 is built with go1.27.5, x/net v0.65.0, x/crypto
+      # v0.62.0 and compress v1.20.5 on both architectures, and Trivy finds no
+      # high or critical in it. Pinned at one day old, an exception to the
+      # three-week rule for those highs, as v1.5.0 was. Its lock of apko.yaml
+      # is byte for byte v1.5.0's, and its build of apko.lock.json has the
+      # same image configs and layer diff IDs; only the compressed layers,
+      # and so the base's digest, differ.
+      #
+      # v1.5.0 (2026-11-12) replaced v1.4.11, built with go1.27.0 and
+      # carrying six highs (x/net v0.59.0 and the Go 1.27.0 stdlib).
       - name: Install apko
         env:
           CONTEXT: ${{ env.CONTEXT }}
         run: |
           set -euo pipefail
-          ver_apko=v1.5.0
-          sha_apko_amd64=611cd21aad41dbef2a2698087ebfbb308ba6b0f171797e5571033fb6622ba708
+          ver_apko=v1.5.24
+          sha_apko_amd64=45abf52f499f6bd8e835886560b9dfe424d95ff8a1de6db12028f77e5867e801
           tarball="apko_${ver_apko#v}_linux_amd64.tar.gz"
           url="https://github.com/chainguard-dev/apko/releases/download/${ver_apko}"
           for f in checksums.txt checksums.txt.crt checksums.txt.sig "${tarball}"; do
