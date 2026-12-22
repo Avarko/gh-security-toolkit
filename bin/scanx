@@ -98,6 +98,10 @@ resolve_home() {
 }
 
 SCANX_HOME=$(resolve_home)
+# What the release check found, for the Makefile's staleness floor (a release
+# clone has no upstream branch for it to compare with). Set only by
+# follow_releases, or inherited from its restart after a move.
+[ "${SCANX_UPDATED:-0}" = "1" ] || unset __SCANX_RELEASE_STATE
 export SCANX_HOME
 MAKEFILE="$SCANX_HOME/Makefile.scanners"
 [ -f "$MAKEFILE" ] || die "$MAKEFILE not found; reinstall scanx"
@@ -328,10 +332,11 @@ follow_releases() {
 		fi
 		if [ -n "$release" ] && [ -z "$branch" ] && [ "$(git -C "$SCANX_HOME" rev-parse HEAD)" = "${release#* }" ]; then
 			echo "   scanx: up to date (${release%% *}, checked $since min ago)" >&2
+			release_state current
 			return 0
 		fi
 		if [ -z "$release" ] && [ -z "$branch" ]; then
-			echo "   scanx: no release includes $(short HEAD) (checked $since min ago), not updated" >&2
+			no_release "checked $since min ago"
 			return 0
 		fi
 	fi
@@ -339,6 +344,7 @@ follow_releases() {
 		"+refs/heads/main:$main_ref" "+refs/tags/v*:refs/scanx/tags/v*"; then
 		echo "   scanx: could not reach $remote, continuing with $(short HEAD)" >&2
 		update_failed=1
+		[ -n "$branch" ] || release_state unknown
 		return 0
 	fi
 	# follow_branch below need not fetch again.
@@ -350,7 +356,7 @@ follow_releases() {
 			follow_branch "$@"
 			return 0
 		fi
-		echo "   scanx: no release on $remote includes $(short HEAD), not updated" >&2
+		no_release "on $remote"
 		return 0
 	fi
 	tag=${release%% *}
@@ -358,6 +364,7 @@ follow_releases() {
 	before=$(git -C "$SCANX_HOME" rev-parse HEAD)
 	if [ "$before" = "$target" ] && [ -z "$branch" ]; then
 		echo "   scanx: up to date ($tag)" >&2
+		release_state current
 		return 0
 	fi
 	# Leaving main: local commits there would stop running without a word.
@@ -370,20 +377,48 @@ follow_releases() {
 	if [ -n "$(git -C "$SCANX_HOME" status --porcelain --untracked-files=no)" ]; then
 		echo "   scanx: has uncommitted changes, not updated" >&2
 		update_failed=1
+		[ -n "$branch" ] || release_state stale
 		return 0
 	fi
 	if ! git -C "$SCANX_HOME" checkout --quiet --detach "$target" >/dev/null 2>&1; then
 		echo "   scanx: could not check out $tag, continuing with $(short HEAD)" >&2
+		update_failed=1
+		[ -n "$branch" ] || release_state stale
 		return 0
 	fi
 	if [ "$before" = "$target" ]; then
 		# Already this release, only on the branch: same code, no restart.
 		echo "   scanx: up to date ($tag), following releases from now on" >&2
+		release_state current
 		return 0
 	fi
 	echo "⬆️  scanx updated $(short "$before") → $tag ($(short HEAD))" >&2
 	image_check_wait
-	SCANX_UPDATED=1 SCANX_NO_PROGRESS=${SCANX_NO_PROGRESS:-0} exec "$SCANX_HOME/bin/scanx" "$@"
+	__SCANX_RELEASE_STATE=current SCANX_UPDATED=1 SCANX_NO_PROGRESS=${SCANX_NO_PROGRESS:-0} \
+		exec "$SCANX_HOME/bin/scanx" "$@"
+}
+
+# For the Makefile's floor: current (this is the release scanx would choose),
+# stale (it is not, and was not moved) or unknown (the remote was not
+# reached). A clone on a branch has an upstream the Makefile checks itself.
+release_state() {
+	__SCANX_RELEASE_STATE=$1
+	export __SCANX_RELEASE_STATE
+}
+
+# A detached clone that no release includes: main was rewritten past it, or
+# the releases after it were deleted. Either way it is not moved, and scans
+# keep running it until the floor refuses.
+no_release() {
+	release_state stale
+	if git -C "$SCANX_HOME" merge-base --is-ancestor HEAD "$main_ref" 2>/dev/null; then
+		echo "   scanx: no release includes $(short HEAD) ($1), not updated" >&2
+		update_failed=1
+		return 0
+	fi
+	echo "   scanx: $(short HEAD) is no longer on $remote/main ($1; main was rewritten), not updated." >&2
+	update_failed=1
+	echo "   To follow releases again: git -C '$SCANX_HOME' switch -C main '$remote/main' && scanx update" >&2
 }
 
 follow_branch() {
@@ -423,6 +458,7 @@ follow_branch() {
 	fi
 	if ! git -C "$SCANX_HOME" merge --ff-only --quiet '@{u}' >/dev/null 2>&1; then
 		echo "   scanx: fast-forward to $upstream failed, continuing with $(short HEAD)" >&2
+		update_failed=1
 		return 0
 	fi
 	echo "⬆️  scanx updated $(short "$before") → $(short HEAD)" >&2

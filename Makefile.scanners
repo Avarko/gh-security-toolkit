@@ -565,6 +565,10 @@ __GHST_SELF_TRIGGER := $(HOME)/.cache/gh-security-toolkit/.makefile-outdated-$(s
 __ghst-self-check:
 	@if [ "$(GHST_OFFLINE)" = "1" ] || [ -n "$(GHST_RELEASE)" ]; then exit 0; fi; \
 	mkdir -p "$(dir $(__GHST_SELF_STAMP))"; \
+	case "$(if $(SCANX_HOME),$${__SCANX_RELEASE_STATE:-})" in \
+		current) echo current > "$(__GHST_SELF_STAMP)"; touch "$(__GHST_SELF_CONFIRMED)"; exit 0 ;; \
+		stale|unknown) echo "$$__SCANX_RELEASE_STATE" > "$(__GHST_SELF_STAMP)"; exit 0 ;; \
+	esac; \
 	verdict=$$(cat "$(__GHST_SELF_STAMP)" 2>/dev/null); \
 	case "$$verdict" in current|stale|unknown|unsupported) ;; *) verdict="" ;; esac; \
 	if [ -n "$$verdict" ] && [ "$$verdict" != "stale" ]; then \
@@ -578,6 +582,11 @@ __ghst-self-check:
 		   && [ -r "$(__GHST_SELF)" ] \
 		   && git -C "$(SCANX_HOME)" rev-parse --git-dir >/dev/null 2>&1; then \
 			upstream=$$(git -C "$(SCANX_HOME)" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true); \
+		fi; \
+		if [ -z "$$upstream" ] && ! git -C "$(SCANX_HOME)" symbolic-ref -q HEAD >/dev/null 2>&1 \
+		   && [ -n "$$(git -C "$(SCANX_HOME)" for-each-ref --count=1 refs/scanx/tags/ 2>/dev/null)" ]; then \
+			echo unknown > "$(__GHST_SELF_STAMP)"; \
+			exit 0; \
 		fi; \
 		if [ -z "$$upstream" ]; then \
 			echo unsupported > "$(__GHST_SELF_STAMP)"; \
@@ -888,7 +897,7 @@ __ghst-provenance: __ghst-db-ensure $(if $(__GHST_FLOOR_PASSED),,__ghst-self-che
 			if [ -n "$(GHST_RELEASE)" ]; then \
 				echo "    makefile    release $(GHST_RELEASE), image pinned by digest" >&2; \
 			elif [ -n "$(SCANX_HOME)" ]; then \
-				echo "    makefile    scanx $$(git -C "$(SCANX_HOME)" describe --tags --always --dirty 2>/dev/null || echo unknown) in $(SCANX_HOME), image $(if $(__GHST_SCANX_IMAGE),from its image.ref,'$(__GHST_IMAGE)')" >&2; \
+				echo "    makefile    scanx $$(git -C "$(SCANX_HOME)" for-each-ref --points-at=HEAD --sort=-v:refname --format='%(refname:lstrip=3)' refs/scanx/tags/ 2>/dev/null | grep -E -m 1 '^v[0-9]+\.[0-9]+\.[0-9]+$$' || git -C "$(SCANX_HOME)" describe --tags --always --dirty 2>/dev/null || echo unknown) in $(SCANX_HOME), image $(if $(__GHST_SCANX_IMAGE),from its image.ref,'$(__GHST_IMAGE)')" >&2; \
 			else \
 				echo "    makefile    taken from '$(__GHST_VERSION)', image tag '$(__GHST_IMAGE_TAG)'" >&2; \
 			fi; \
