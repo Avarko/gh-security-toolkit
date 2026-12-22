@@ -72,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s globstar
-          shellcheck --severity=warning lib/**/*.sh
+          shellcheck --severity=warning lib/**/*.sh test/pages/run.sh test/pages/*/*/setup.sh
 
       - name: Workflows parse
         run: |
