@@ -464,7 +464,7 @@ jobs:
           done
 
   # DELETE_SCAN: the same split as security-scan.yml. The site data is
-  # fetched with actions: read, edited by the toolkit's delete_scan.java with
+  # fetched with actions: read, edited by the toolkit's delete-scan.mjs with
   # no permission (from job.workflow_sha, the commit the caller pinned), and
   # the older copies are deleted with actions: write by GitHub's API alone.
   delete-scan-fetch:
@@ -572,10 +572,9 @@ jobs:
           set -euo pipefail
           mkdir -p site && cd site
           "$TOOLKIT/lib/pages/restore-history.sh" "$HISTORY" .
-          "$TOOLKIT/scripts/install-jbang.sh"
-          jbang=$(ls -d "${RUNNER_TEMP}"/jbang-*/jbang-*/bin/jbang | head -n 1)
           before=$(jq -r --arg channel "$SCAN_CHANNEL" '[.scans[] | select(.channel == $channel)] | length' data/hist/scan-history.json 2>/dev/null || echo 0)
-          "$jbang" "$TOOLKIT/scripts/delete_scan.java" "$SCAN_CHANNEL" "$SCAN_TIMESTAMPS" "$DELETE_MODE"
+          # The runner's own Node (20 or newer): node: built-ins only.
+          node "$TOOLKIT/lib/pages/delete-scan.mjs" "$SCAN_CHANNEL" "$SCAN_TIMESTAMPS" "$DELETE_MODE"
           after=$(jq -r --arg channel "$SCAN_CHANNEL" '[.scans[] | select(.channel == $channel)] | length' data/hist/scan-history.json 2>/dev/null || echo 0)
           printf 'Channel %s: %s scan(s) before, %s after\n' "$SCAN_CHANNEL" "$before" "$after"
           # The name the next run's restore reads.
