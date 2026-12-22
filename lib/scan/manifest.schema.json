@@ -150,7 +150,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Project configuration files present in the scanned path that the scans honour: trivy.yaml, .trivy.yaml, .trivyignore, .trivyignore.yaml, .semgrep.yaml, .semgrep.yml, .semgrepignore, .trufflehogignore (read by TruffleHog: secret-scan.yml, and scan.yml with secret-scan). A .semgrep.yaml replaces the default rulesets. On a pull_request run with pull_request_config.from_base, these are the base commit's."
+          "description": "Project configuration files present in the scanned path that the scans honour: trivy.yaml, .trivy.yaml, trivy-secret.yaml, .trivyignore, .trivyignore.yaml, .semgrep.yaml, .semgrep.yml, .semgrepignore, .trufflehogignore (read by TruffleHog: secret-scan.yml, and scan.yml with secret-scan). A .semgrep.yaml replaces the default rulesets. On a pull_request run with pull_request_config.from_base, these are the base commit's."
         },
         "pull_request_config": {
           "type": [

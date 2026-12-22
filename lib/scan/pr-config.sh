@@ -22,6 +22,10 @@
 #                       pull_request run, nothing to do
 #   INPUT_FROM_BASE   - "true" (default): restore the base's files; "false":
 #                       only report the changes
+#   INPUT_REPO_IS_ARTIFACT
+#                     - "true": INPUT_REPO is itself the artifact (scan.yml
+#                       with fs-artifact). Its build wrote it, a .git in it
+#                       included, so nothing in it is compared.
 #   INPUT_ARTIFACT    - "true": the scanned files come from an artifact, not
 #                       this checkout (security-scan.yml with fs-artifact).
 #                       The checkout's files are still restored, for
@@ -54,6 +58,9 @@ note() {
 	exit 0
 }
 
+[ "${INPUT_REPO_IS_ARTIFACT:-false}" != true ] \
+	|| note "The files to scan came from an artifact, so their scanner configuration was not compared with the base."
+
 repo=$(cd "${INPUT_REPO:?}" && pwd -P)
 g() { git -c safe.directory="$repo" -C "$repo" "$@"; }
 
@@ -64,22 +71,57 @@ second=$(g rev-parse -q --verify 'HEAD^2^{commit}' 2>/dev/null || true)
 	|| note "The checkout is not the pull request's merge commit with its parents (fetch-depth: 2), so its scanner configuration was not compared with the base."
 base=$(g rev-parse --verify 'HEAD^1^{commit}')
 
-# Files the scans read, wherever they are in the repository: the scanned path
-# may be a subdirectory, and a trivy.yaml there is as much a configuration as
-# one at the root. Plus the Trivy config the base's config.yaml names.
-names=' trivy.yaml .trivy.yaml .trivyignore .trivyignore.yaml .semgrep.yaml .semgrep.yml .semgrepignore .trufflehogignore '
-named=""
+# A repository path as git names it: no leading ./, no // or /./, .. resolved,
+# nothing outside the repository. Prints nothing for a path that leaves it.
+norm() {
+	local p=$1 out="" part
+	case "$p" in /*) return 0 ;; esac
+	local IFS=/
+	for part in $p; do
+		case "$part" in
+			"" | .) ;;
+			..)
+				[ -n "$out" ] || return 0
+				case "$out" in */*) out=${out%/*} ;; *) out="" ;; esac ;;
+			*) out=${out:+$out/}$part ;;
+		esac
+	done
+	printf '%s' "$out"
+}
+
+# Files the scans read by default, wherever they are in the repository: the
+# scanned path may be a subdirectory, and a trivy.yaml there is as much a
+# configuration as one at the root. trivy-secret.yaml is Trivy's default
+# --secret-config, which can disable secret rules. Plus the Trivy config the
+# base's config.yaml names, and what a configuration that is a symlink in the
+# base points to.
+names=' trivy.yaml .trivy.yaml trivy-secret.yaml .trivyignore .trivyignore.yaml .semgrep.yaml .semgrep.yml .semgrepignore .trufflehogignore '
+watched=(.gh-security-toolkit/config.yaml)
 if g cat-file -e "$base:.gh-security-toolkit/config.yaml" 2>/dev/null; then
 	command -v yq >/dev/null || die "reading .gh-security-toolkit/config.yaml needs yq on the runner"
-	named=$(g show "$base:.gh-security-toolkit/config.yaml" | yq -r '.scanning.trivy.config // ""' 2>/dev/null || true)
+	named=$(g cat-file blob "$base:.gh-security-toolkit/config.yaml" | yq -r '.scanning.trivy.config // ""' 2>/dev/null || true)
+	if [ -n "$named" ]; then
+		n=$(norm "$named")
+		if [ -n "$n" ]; then watched+=("$n"); else echo "::warning::scanning.trivy.config '$named' is not a path inside the repository" >&2; fi
+	fi
 fi
+while IFS= read -r -d '' entry; do
+	mode=${entry%% *}
+	p=${entry#*$'\t'}
+	case "$names" in *" ${p##*/} "*) ;; *) continue ;; esac
+	[ "$mode" = 120000 ] || continue
+	link=$(g cat-file blob "$base:$p")
+	case "$p" in */*) dir=${p%/*}/ ;; *) dir="" ;; esac
+	n=$(norm "$dir$link")
+	[ -z "$n" ] || watched+=("$n")
+done < <(g ls-tree -r -z "$base")
 
 changed=()
 while IFS= read -r -d '' p; do
-	case "$names" in *" ${p##*/} "*) ;; *)
-		[ "$p" = .gh-security-toolkit/config.yaml ] || [ "$p" = "$named" ] || continue ;;
-	esac
-	changed+=("$p")
+	hit=""
+	case "$names" in *" ${p##*/} "*) hit=1 ;; esac
+	for w in "${watched[@]}"; do [ "$p" != "$w" ] || hit=1; done
+	[ -z "$hit" ] || changed+=("$p")
 done < <(g diff --no-renames --name-only -z "$base" HEAD --)
 
 changed_json=$(printf '%s\0' "${changed[@]}" | jq -R -s -c 'split("\u0000") | map(select(. != ""))')
@@ -101,11 +143,28 @@ if [ "$from_base" = false ]; then
 	exit 0
 fi
 
+# Written from the base's blobs as they are: no checkout, so no filter or
+# working-tree-encoding from the pull request's .gitattributes applies. The
+# pull request may have made a parent directory a symlink, so the parent is
+# checked to be inside the checkout before anything is written there.
+inside() { # the deepest existing directory of $1 resolves inside the checkout
+	local d=$1 real
+	while [ ! -d "$d" ]; do d=${d%/*}; done
+	real=$(cd -- "$d" && pwd -P)
+	case "$real/" in "$repo"/*) ;; *) die "${2}: a directory on its path leads outside the checkout in this pull request" ;; esac
+}
 for p in "${changed[@]}"; do
-	if g cat-file -e "$base:$p" 2>/dev/null; then
-		g restore --source="$base" --worktree -- "$p"
+	case "$p" in */*) parent=$repo/${p%/*} ;; *) parent=$repo ;; esac
+	inside "$parent" "$p"
+	rm -rf -- "${repo:?}/$p"
+	mode=$(g ls-tree -z "$base" -- "$p" | cut -d ' ' -f 1)
+	[ -n "$mode" ] || continue
+	mkdir -p -- "$parent"
+	inside "$parent" "$p"
+	if [ "$mode" = 120000 ]; then
+		ln -s -- "$(g cat-file blob "$base:$p")" "$repo/$p"
 	else
-		rm -f -- "$repo/$p"
+		g cat-file blob "$base:$p" >"$repo/$p"
 	fi
 done
 echo "::warning::This pull request changes scanner configuration: $list. The scans use the base commit's ($base); the change applies once merged.${artifact_note:+ $artifact_note}" >&2

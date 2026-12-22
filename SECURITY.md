@@ -187,7 +187,7 @@ workflow; until then a tag on main is as strong as main itself.
 
 On a pull request, the scanned code and the configuration that judges it
 come from the same untrusted change. `scan.yml` and `security-scan.yml`
-therefore read the scanner configuration (`trivy.yaml`, ignore files,
+therefore read the scanner configuration (`trivy.yaml`, `trivy-secret.yaml`, ignore files,
 `.semgrep.yaml`, `.gh-security-toolkit/config.yaml`) from the base commit and
 report what the pull request changes in it (`lib/scan/pr-config.sh`). Files
 those configurations name, inline suppressions and files from an
