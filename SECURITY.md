@@ -87,13 +87,13 @@ them checks the repository out.
 | | `scan` | `contents: read` | the scanners (scanner image by digest), `lib/scan`, `lib/findings`, `lib/trufflehog` |
 | | `notify` | `contents: read` | `lib/slack/from-findings.sh`, with only the Slack webhook or bot token |
 | `security-scan.yml`, `test-reports.yml` | `history` | `actions: read`, `pages: read`, `contents: read` | inline `gh api` in the workflow file (Pages visibility, newest site data) and GitHub's `download-artifact`/`upload-artifact` |
-| | `build` | `contents: read` | the scanners, the dashboard build (Node, npm), the JBang site builder |
+| | `build` | `contents: read` | the scanners, the dashboard build (Node, npm), the site builder (`lib/pages/site-builder.ts`, Node built-ins only) |
 | | `deploy` | `pages: write`, `id-token: write`, `contents: read` | GitHub's `deploy-pages`, nothing else |
 | | `cleanup` | `actions: write`, `contents: read` | inline `gh api` deleting the site data artifacts this run replaced |
 | `secret-scan.yml` | `secret-scan` | `contents: read` | TruffleHog (scanner image), `lib/trufflehog` |
 | `manage-artifacts.yml` | `manage-artifacts` (validation, LIST, GET) | `actions: read` | inline `gh api`, `unzip`/`tar` on the artifact GET previews; no checkout |
 | | `delete-artifacts` (DELETE) | `actions: write` | inline `gh api`; no checkout |
-| | `delete-scan-fetch` / `-edit` / `-replace` | `actions: read` / none / `actions: write` | download; `delete_scan.java` from the pinned commit; inline `gh api` |
+| | `delete-scan-fetch` / `-edit` / `-replace` | `actions: read` / none / `actions: write` | download; `lib/pages/delete-scan.mjs` from the pinned commit, on the runner's Node; inline `gh api` |
 | `clean-artifacts.yml` | `clean-artifacts` | `actions: write` | inline `gh api`; no checkout |
 
 The jobs that hold a write permission or `id-token` run no scanner, none of the
@@ -149,7 +149,10 @@ workflows call each other only by local path, and nothing refers to
 `Avarko/gh-security-toolkit` by name (`check-no-actions.py`), so pinning a
 release by commit pins all of the toolkit's own code that runs. Not pinned by
 it: what is fetched at run time, such as Node and npm packages for the
-dashboard build, JBang dependencies and the vulnerability databases.
+dashboard build and the vulnerability databases. The site builder and the
+scan deletion use nothing fetched: Node's built-in modules only. (They were
+Java up to v3.0.0, run by JBang, which fetched Gson from Maven Central at run
+time; their Node ports write the same bytes, see `test/pages/`.)
 
 **What the caller should still do.** Make the default `GITHUB_TOKEN`
 read-only; give the calling job no more than the workflow's header lists; and
@@ -284,9 +287,10 @@ and the pin was honest, but the commit it named held one instruction --
 characters bought was the shape of a download and not its contents: an
 unpinned script, from a host that is not github.com, installing an unpinned
 version, on the consumer's runner and inside their token's reach.
-`scripts/install-jbang.sh` replaces it with a named jbang release fetched from
+`scripts/install-jbang.sh` replaced it with a named jbang release fetched from
 GitHub and checked against a sha256 recorded here, failing closed on a
-mismatch. Reviewing pins by checking that a SHA is present would never have
+mismatch; after v3.0.0 the Java it ran was ported to Node and jbang went too.
+Reviewing pins by checking that a SHA is present would never have
 found this; reading the action did.
 
 **The same thing was true of Semgrep, spelled in Python.**

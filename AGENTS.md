@@ -156,9 +156,10 @@ scanning:
 2. Values merged with config-overrides (inputs take priority)
 3. Org metadata written to scan-context.json
 4. create-config.sh extracts org metadata into builder-config.json
-5. GitHubPagesBuilder.java passes to TenantResolver.resolve()
-6. TenantRegistry updates tenant-registry.json with display names
-7. Dashboard reads tenant-registry.json and displays org branding
+5. lib/pages/site-builder.ts reads builder-config.json; it accepts the org
+   fields but writes them nowhere (nor did the Java builder it replaced)
+6. Dashboard reads /config/tenant-registry.json, if the site has one, and
+   displays org branding; nothing in the build writes that file today
 ```
 
 ## Repository Structure
@@ -186,7 +187,7 @@ gh-security-toolkit/
 │   ├── trufflehog/             # trufflehog.sh, summary.sh
 │   ├── slack/                  # from-findings.sh (notify job)
 │   ├── security-scan/          # read-client-config.sh, create-scan-context.sh, pages-results.sh
-│   ├── pages/                  # build-site.sh, restore-history.sh, archive-scan-history.sh, create-config.sh, validate-github-context.sh
+│   ├── pages/                  # build-site.sh, site-builder.ts (+ gson-compat.mjs), delete-scan.mjs, restore-history.sh, archive-scan-history.sh, create-config.sh, validate-github-context.sh
 │   └── test-reports/           # check-reports.sh, copy-reports.sh, create-landing-page.sh
 ├── docs/                       # pages.md, secret-scan.md, slack.md
 ├── dashboard/                  # React + TypeScript SPA
@@ -201,17 +202,8 @@ gh-security-toolkit/
 │   ├── check-tool-pins.py      # Pinned tools vs newest upstream release (see "Pinned components")
 │   ├── check-no-actions.py     # No action.yml, no toolkit refs by name, job permissions, shared Pages jobs identical
 │   ├── check-action-pins.py    # Third-party uses: pinned by SHA, comments match
-│   ├── check-no-expressions-in-run.py
-│   ├── install-jbang.sh, delete_scan.java
-│   └── github_pages_builder.java  # JBang script: processes scan data
-└── src/main/java/fi/evolver/secops/githubPages/
-    ├── GitHubPagesBuilder.java     # Main entry point (passes org metadata to TenantResolver)
-    ├── ConfigParser.java           # Parses builder-config.json (includes org metadata)
-    ├── TenantResolver.java         # Resolves tenant with optional display metadata
-    ├── TenantRegistry.java         # Manages tenant UUID mappings + display names
-    ├── model/                      # Data models (Java <-> TypeScript)
-    ├── loader/                     # Load scan results from JSON
-    └── transformer/                # Transform + aggregate findings
+│   └── check-no-expressions-in-run.py
+└── test/pages/                 # site-builder.ts and delete-scan.mjs against the Java versions' recorded output
 ```
 
 ### Client Repository Structure (example)
@@ -287,7 +279,7 @@ jobs:
 │   read-client-config.sh; lib/scan/scan.sh                         │
 │   pages-results.sh + create-scan-context.sh -> results artifact   │
 │   publish: pages -> build-site.sh: restore history, build         │
-│     dashboard (npm ci), jbang builder, archive                    │
+│     dashboard (npm ci), site-builder.ts, archive                  │
 │   upload site data (90 days) + upload-pages-artifact              │
 ├──────────────────────────────────────────────────────────────────┤
 │ deploy   (pages: write, id-token: write) -- deploy-pages only     │
@@ -375,21 +367,33 @@ caller uploads one `docker save` tar as an artifact of the same run;
 it. The scan job downloads it, `docker load`s it and checks the ref exists.
 One platform per tar: scan an arm64 image with `runner: ubuntu-24.04-arm`.
 
-## Data Models: Java <-> TypeScript Compatibility
+## Data Models: Site Builder <-> Dashboard Compatibility
+
+The site builder (`lib/pages/site-builder.ts`) replaced a Java one (JBang,
+Gson 2.10.1) and writes byte for byte what that wrote, so existing sites and
+their history carry on unchanged: Gson's lenient reading, HTML-safe pretty
+printing (`=` as `\u003d`, no final newline, null members dropped) and JDK
+17's `Double.toString` (`delete-scan.mjs` writes every number in the history
+as a double: `5.0`) are reproduced in `lib/pages/gson-compat.mjs`.
+`test/pages/` holds the Java versions' output as the expected result and
+`test-findings.yml` runs it. A change to what the builder writes is a change
+to those files, made on purpose; `JSON.stringify` is not a drop-in.
 
 ### scan-history.json Schema
 
-**Java produces** (`HistoryEntry.java`):
-```java
-public class HistoryEntry {
-    public String channel;
-    public String timestamp;  // "20251118-173823" (YYYYMMDD-HHMMSS format)
-    public HistoryStats stats;
-    public HistoryMetadata metadata;
+**The builder writes** (`HISTORY_ENTRY` in `site-builder.ts`):
+```typescript
+{
+  channel: string;
+  timestamp: string;  // "20251118-173823" (YYYYMMDD-HHMMSS format)
+  metadata?: { branch?: string; commit?: string; repository?: string };
+  trivyFsResults?: { totalVulnerabilities: { CRITICAL, HIGH, MEDIUM, LOW } };
+  trivyImageResults?: { totalVulnerabilities: { CRITICAL, HIGH, MEDIUM, LOW } };
+  semgrepResults?: { totalErrors: number; totalWarnings: number; totalInfos: number };
 }
 ```
 
-**TypeScript expects** (`historyTypes.ts`):
+**The dashboard expects** (`historyTypes.ts`):
 ```typescript
 {
   channel: string;
@@ -401,23 +405,24 @@ public class HistoryEntry {
 }
 ```
 
-**Critical**: `HistoryStats.from(ScanStats)` handles the Java -> TypeScript transformation.
+**Critical**: `historyResults()` in `site-builder.ts` counts the scanner
+results into these fields.
 
 ### test-report-history.json Schema
 
-**Java produces** (`TestReportHistory.java`):
-```java
-public class TestReportEntry {
-    public String channel;
-    public String timestamp;
-    public HistoryMetadata metadata;
-    public boolean hasJacoco;
-    public boolean hasSurefire;
-    public String dataPath;  // Path to report data directory
+**The builder writes** (`TEST_REPORT_HISTORY` in `site-builder.ts`):
+```typescript
+{
+  channel: string;
+  timestamp: string;
+  metadata?: { branch?: string; commit?: string; repository?: string };
+  hasJacoco: boolean;
+  hasSurefire: boolean;
+  dataPath?: string;  // Path to report data directory
 }
 ```
 
-**TypeScript expects** (`testReportTypes.ts`):
+**The dashboard expects** (`testReportTypes.ts`):
 ```typescript
 {
   channel: string;
@@ -433,7 +438,7 @@ public class TestReportEntry {
 
 - **Run details** (`/data/runs/<channel>/<timestamp>/`) and **history**
   (`scan-history.json`, `test-report-history.json`): the builder keeps at most
-  `MAX_HISTORY_ENTRIES` (500, `DataProcessor.java`) history entries.
+  `MAX_HISTORY_ENTRIES` (500, `site-builder.ts`) history entries.
 - **Site data artifact**: 90 days; each run replaces the previous one (the
   cleanup job deletes the older copies).
 - **Hand-over artifacts** between jobs of one run: 1 day.
@@ -569,17 +574,17 @@ No API backend. Pure static site.
 
 **Symptom**: Dashboard graphs are empty.
 
-**Cause**: `HistoryEntry.stats` is null.
+**Cause**: The history entries have no `trivyFsResults` / `trivyImageResults` / `semgrepResults`.
 
-**Fix**: Ensure `GitHubPagesBuilder.java` calls `transformer.extractStats()` and `HistoryStats.from()`.
+**Fix**: Check that the results reached the builder's `outdir` under the names `copyResultFiles()` and `historyResults()` in `site-builder.ts` read.
 
 ### 3. TypeScript Schema Validation Fails
 
 **Symptom**: Dashboard shows "Invalid scan history data".
 
-**Cause**: Java serializes data in wrong format.
+**Cause**: The site builder writes data in the wrong format.
 
-**Fix**: Match Java output to TypeScript `scanMetadataSchema` in `historyTypes.ts`. Use Zod error messages for debugging.
+**Fix**: Match the builder's output to the dashboard's `scanMetadataSchema` in `historyTypes.ts`. Use Zod error messages for debugging.
 
 ## Key Files Reference
 
@@ -593,11 +598,10 @@ No API backend. Pure static site.
 | `lib/pages/build-site.sh` | Dashboard build + site builder + history archive |
 | `lib/pages/create-config.sh` | Builder config creator (extracts org metadata) |
 | `scripts/check-no-actions.py` | Keeps the toolkit reusable-workflows-only |
-| `scripts/github_pages_builder.java` | Scan data processor (entry point) |
-| `src/.../ConfigParser.java` | Builder config parser (includes org metadata) |
-| `src/.../GitHubPagesBuilder.java` | Main builder (single-tenant mode) |
-| `src/.../DataProcessor.java` | Processes scan data and writes to data root |
-| `src/.../model/HistoryStats.java` | Java stats model |
+| `lib/pages/site-builder.ts` | Site builder: dashboard merge, run data, history (Node, type stripping) |
+| `lib/pages/gson-compat.mjs` | The Gson and JDK behaviours the builder's output depends on |
+| `lib/pages/delete-scan.mjs` | Deletes scans from the site data (manage-artifacts.yml DELETE_SCAN) |
+| `test/pages/run.sh`, `unit.mjs` | The builder and deleter against the Java versions' recorded output |
 | `dashboard/src/config/tenantMode.ts` | Data path + data source configuration |
 | `dashboard/src/router/createRouter.tsx` | Unified router factory |
 | `dashboard/src/features/scans/model/historyTypes.ts` | TypeScript schemas |
@@ -719,7 +723,7 @@ npm run test -- historyTypes.test.ts
 
 ---
 
-**Last updated**: 2026-12-21
+**Last updated**: 2026-12-22
 **Version**: v3: reusable workflows only, no composite actions
 **Maintainers**: evolver
 **Questions**: See GitHub Issues or README.md

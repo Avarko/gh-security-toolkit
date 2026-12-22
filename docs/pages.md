@@ -16,7 +16,7 @@ own API and actions:
 | Job | Permissions | Runs |
 |---|---|---|
 | `history` | `actions: read`, `pages: read` | inline `gh api` in the workflow file: refuses public Pages, finds the newest `__gh_security_toolkit__github_pages_site_data` artifact (from any earlier run); GitHub's `download-artifact` fetches it and `upload-artifact` hands it to this run |
-| `build` | `contents: read` | `lib/pages/build-site.sh` from the pinned toolkit commit: restores the history, builds the dashboard from `dashboard/` (`npm ci`), runs `scripts/github_pages_builder.java`, archives the history; uploads the new site data (90 days) and the site |
+| `build` | `contents: read` | `lib/pages/build-site.sh` from the pinned toolkit commit: restores the history, builds the dashboard from `dashboard/` (`npm ci`), runs `lib/pages/site-builder.ts`, archives the history; uploads the new site data (90 days) and the site |
 | `deploy` | `pages: write`, `id-token: write` | `actions/deploy-pages`, nothing else |
 | `cleanup` | `actions: write` | inline `gh api`: deletes the site data artifacts this run replaced |
 
@@ -78,14 +78,15 @@ builder reads its metadata from there.
 `manage-artifacts.yml` with `operation: DELETE_SCAN` (inputs `scan_channel`,
 `scan_timestamps`, `confirm_deletion: DELETE`) removes scans from the
 history: one job downloads the site data (`actions: read`), one edits it with
-`scripts/delete_scan.java` from the pinned commit (no permissions), one
+`lib/pages/delete-scan.mjs` from the pinned commit (no permissions, the
+runner's own Node), one
 deletes the copies it replaced (`actions: write`). The next publishing run
 deploys the result.
 
 ## Developer notes
 
-The builder (`scripts/github_pages_builder.java`, JBang) takes one JSON file
-written by `lib/pages/create-config.sh` from `scan-context.json`:
+The builder (`lib/pages/site-builder.ts`: TypeScript that Node 26 runs by
+type stripping, built-in modules only) takes one JSON file written by `lib/pages/create-config.sh` from `scan-context.json`:
 
 ```json
 {
@@ -111,3 +112,10 @@ written by `lib/pages/create-config.sh` from `scan-context.json`:
 Timestamps: `2025-11-21-055532Z` becomes the run directory `20251121-055532`;
 ISO 8601 (`2025-11-19T17:56:24Z`) is accepted too. Scan history is limited to
 500 entries; beyond that the oldest are removed.
+
+The builder and `delete-scan.mjs` replaced Java versions (JBang, Gson 2.10.1)
+after v3.0.0 and write exactly what those wrote, down to Gson's escaping
+(`=` as `\u003d`) and number formatting, so a site carries on from history
+either one wrote. `test/pages/run.sh` and `node test/pages/unit.mjs` check
+them against the Java versions' recorded output; `test-findings.yml` runs
+both.
