@@ -284,7 +284,10 @@ for work on scanx itself, and runs whatever lands on that branch. To return to
 releases: `git -C <clone> switch main`, then `scanx update`. If `main` is ever
 rewritten so that it no longer contains the release a clone is on, scanx says
 so, `scanx update` fails, and the clone stays where it is until
-`git -C <clone> switch -C main origin/main`.
+`git -C <clone> switch -C main origin/main`. A clone detached on a commit no
+release includes yet (a development checkout ahead of the newest release) is
+not moved either and counts as stale: switch to `main`, or work on a branch
+with `SCANX_FOLLOW=branch`.
 
 `scanx` is run directly from the command line. Project Makefiles should not
 wrap it: repositories are shared with developers who do not have scanx.
