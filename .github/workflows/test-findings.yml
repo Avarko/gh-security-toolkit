@@ -418,7 +418,7 @@ jobs:
 
       # A pull request's merge commit, checked out as actions/checkout does
       # (the merge ref, fetch-depth 2), changing configuration and code;
-      # then an artifact with a .git, and a directory symlinked outside.
+      # then an artifact with a .git, and configurations behind symlinks.
       - name: Base configuration restored, changes reported
         env:
           TOOLKIT: ${{ github.workspace }}
@@ -426,18 +426,17 @@ jobs:
         run: |
           mkdir -p "$W"
           set -euo pipefail
+          # Usage: TOOLKIT=<toolkit checkout> W=<empty work dir> bash b2test.sh
           fail() { echo "::error::$*"; exit 1; }
           cd "$W"
           export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
           git init -q -b main origin && cd origin
-          mkdir -p .gh-security-toolkit sub cfg conf linked
+          mkdir -p .gh-security-toolkit sub cfg
           printf 'rules: [{id: r, pattern: eval(...), message: m, languages: [python], severity: ERROR}]\n' > .semgrep.yaml
           printf 'severity: [HIGH, CRITICAL]\n' > sub/trivy.yaml
           # Named the way people write it: the comparison must normalise it.
           printf 'scanning:\n  trivy:\n    config: ./cfg//ci-trivy.yml\n' > .gh-security-toolkit/config.yaml
           printf 'severity: [CRITICAL]\n' > cfg/ci-trivy.yml
-          printf 'severity: [HIGH]\n' > conf/real.yaml
-          ln -s ../conf/real.yaml linked/trivy.yaml
           echo 'print(1)' > app.py
           git add -A && git commit -qm base
           git switch -qc pr
@@ -446,8 +445,6 @@ jobs:
           printf 'severity: [LOW]\n' > cfg/ci-trivy.yml
           # Trivy's default secret config: switches a rule off.
           printf 'disable-rules: [github-pat]\n' > trivy-secret.yaml
-          # A symlinked configuration's target.
-          printf 'severity: [LOW]\n' > conf/real.yaml
           # Attributes of the pull request must not shape the restored files.
           printf '*.yaml text eol=crlf\n' > .gitattributes
           echo 'eval(x)' >> app.py
@@ -464,13 +461,12 @@ jobs:
           INPUT_REPO=src INPUT_PR_HEAD=$head INPUT_OUTPUT=$W/out.json "$TOOLKIT/lib/scan/pr-config.sh" 2> "$W/err"
           cat "$W/err"
           jq -e --arg b "$base" '.from_base == true and .base_commit == $b
-          	and (.changed | sort) == [".semgrep.yaml", "cfg/ci-trivy.yml", "conf/real.yaml", "sub/.trivyignore", "trivy-secret.yaml"]' "$W/out.json" >/dev/null \
+          	and (.changed | sort) == [".semgrep.yaml", "cfg/ci-trivy.yml", "sub/.trivyignore", "trivy-secret.yaml"]' "$W/out.json" >/dev/null \
           	|| fail "unexpected result: $(cat "$W/out.json")"
           [ -s src/.semgrep.yaml ] || fail ".semgrep.yaml was not restored"
           [ ! -e src/sub/.trivyignore ] || fail "the added .trivyignore is still there"
           grep -q CRITICAL src/cfg/ci-trivy.yml || fail "the Trivy config config.yaml names was not restored"
           [ ! -e src/trivy-secret.yaml ] || fail "the added trivy-secret.yaml is still there"
-          grep -q HIGH src/conf/real.yaml || fail "the target of a symlinked configuration was not restored"
           [ "$(git -C src hash-object --no-filters .semgrep.yaml)" = "$(git -C src rev-parse "$base:.semgrep.yaml")" ] \
           	|| fail ".semgrep.yaml is not byte for byte the base's: the pull request's .gitattributes applied"
           grep -q 'eval(x)' src/app.py || fail "code was changed: only configuration may be"
@@ -480,7 +476,7 @@ jobs:
           # Reported only, with pr-config-from-base false.
           git -C src checkout -q -- . && git -C src clean -qfd
           INPUT_REPO=src INPUT_PR_HEAD=$head INPUT_FROM_BASE=false INPUT_OUTPUT=$W/out2.json "$TOOLKIT/lib/scan/pr-config.sh" 2>/dev/null
-          jq -e '.from_base == false and (.changed | length) == 5' "$W/out2.json" >/dev/null || fail "from-base false: $(cat "$W/out2.json")"
+          jq -e '.from_base == false and (.changed | length) == 4' "$W/out2.json" >/dev/null || fail "from-base false: $(cat "$W/out2.json")"
           [ ! -s src/.semgrep.yaml ] || fail "from-base false restored anyway"
           echo "report only: ok"
 
@@ -497,17 +493,46 @@ jobs:
           [ ! -s src/.semgrep.yaml ] || fail "an artifact's files were restored from its own .git"
           echo "artifact with .git: ok"
 
-          # A pull request that turns a configuration's directory into a symlink out of
-          # the checkout: refused, nothing written outside.
+          # Symlinks fail closed, before anything is written. case NAME BASE PR builds
+          # a pull request whose base runs BASE and whose head runs PR (sh, in the
+          # repository), checked out as actions/checkout does, in $W/NAME/src.
+          case_pr() {
+          	local d=$W/$1
+          	mkdir -p "$d" && git init -q -b main "$d/origin"
+          	(cd "$d/origin" && sh -c "$2" && git add -A && git commit -qm base \
+          		&& git switch -qc pr && sh -c "$3" && git add -A && git commit -qm pr \
+          		&& git switch -q main && git merge -q --no-ff -m merge pr \
+          		&& git update-ref refs/pull/1/merge HEAD && git reset -q --hard HEAD^1)
+          	git init -q "$d/src" && git -C "$d/src" fetch -q --depth 2 "file://$d/origin" refs/pull/1/merge && git -C "$d/src" checkout -q FETCH_HEAD
+          	chead=$(git -C "$d/origin" rev-parse pr)
+          }
+          refuses() { # NAME WHAT: pr-config.sh fails, naming WHAT, and leaves .semgrep.yaml as the pull request's
+          	if INPUT_REPO="$W/$1/src" INPUT_PR_HEAD=$chead INPUT_OUTPUT="$W/$1/out.json" "$TOOLKIT/lib/scan/pr-config.sh" 2>"$W/$1/err"; then
+          		fail "$1: not refused"
+          	fi
+          	grep -qF -- "$2" "$W/$1/err" || fail "$1: the error does not name $2: $(cat "$W/$1/err")"
+          	[ ! -s "$W/$1/src/.semgrep.yaml" ] || fail "$1: something was restored before refusing"
+          	echo "$1: refused"
+          }
           mkdir -p "$W/outside"
-          git -C origin switch -qc escape main
-          git -C origin rm -rq sub && ln -s "$W/outside" origin/sub && git -C origin add -A && git -C origin commit -qm escape
-          ehead=$(git -C origin rev-parse HEAD)
-          git -C origin switch -q main && git -C origin merge -q --no-ff -m merge2 escape && git -C origin update-ref refs/pull/2/merge HEAD && git -C origin reset -q --hard "$base"
-          git init -q esc && git -C esc fetch -q --depth 2 "file://$W/origin" refs/pull/2/merge && git -C esc checkout -q FETCH_HEAD
-          if INPUT_REPO=esc INPUT_PR_HEAD=$ehead INPUT_OUTPUT=$W/out7.json "$TOOLKIT/lib/scan/pr-config.sh" 2>/dev/null; then fail "a directory symlinked out of the checkout was written through"; fi
+          seed='echo "rules: []" > .semgrep.yaml'
+          case_pr cfgsym "$seed; mkdir .gh-security-toolkit; printf 'scanning: {}\n' > real.yaml; ln -s ../real.yaml .gh-security-toolkit/config.yaml" ': > .semgrep.yaml'
+          refuses cfgsym .gh-security-toolkit/config.yaml
+          case_pr chain "$seed; echo 'severity: [HIGH]' > b.yml; ln -s b.yml a.yml; ln -s a.yml trivy.yaml" ': > .semgrep.yaml; echo "severity: [LOW]" > b.yml'
+          refuses chain trivy.yaml
+          case_pr symdir "$seed; mkdir -p .gh-security-toolkit real; printf 'scanning:\n  trivy:\n    config: cfg/x.yml\n' > .gh-security-toolkit/config.yaml; echo 'severity: [HIGH]' > real/x.yml; ln -s real cfg" ': > .semgrep.yaml; echo "severity: [LOW]" > real/x.yml'
+          refuses symdir cfg
+          case_pr linkdir "$seed; mkdir d; echo x > d/x; ln -s d .trivyignore" ': > .semgrep.yaml'
+          refuses linkdir .trivyignore
+          case_pr escape "$seed; mkdir sub; echo CVE-1 > sub/.trivyignore" ": > .semgrep.yaml; rm -r sub; ln -s '$W/outside' sub"
+          refuses escape sub
           [ -z "$(ls -A "$W/outside")" ] || fail "something was written outside the checkout"
-          echo "symlinked directory: ok"
+          case_pr dir2file "$seed; mkdir sub; echo CVE-1 > sub/.trivyignore" ': > .semgrep.yaml; rm -r sub; echo file > sub'
+          refuses dir2file "sub is not a directory"
+          # pr-config-from-base: false only reports a symlink.
+          INPUT_REPO="$W/chain/src" INPUT_PR_HEAD=$(git -C "$W/chain/origin" rev-parse pr) INPUT_FROM_BASE=false INPUT_OUTPUT="$W/chain/out2.json" "$TOOLKIT/lib/scan/pr-config.sh" 2>/dev/null \
+          	|| fail "from-base false refused a symlink"
+          echo "symlink, report only: ok"
 
           # Not the merge commit (fetch-depth 1): a note.
           git init -q shallow && git -C shallow fetch -q --depth 1 "file://$W/origin" refs/pull/1/merge && git -C shallow checkout -q FETCH_HEAD

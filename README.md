@@ -739,9 +739,11 @@ What this does not cover:
   compared, and the manifest says so.
 - Files a configuration names, such as the rule directories in a
   `.semgrep.yaml` or a `trivy.yaml`'s `ignorefile`, and inline suppressions
-  (`nosemgrep`, `trivy:ignore`) come from the pull request. A configuration
-  that is a symlink in the base is followed to its target; a link inside the
-  target's own contents is not.
+  (`nosemgrep`, `trivy:ignore`) come from the pull request.
+- A configuration reached through a symlink (the file, or a directory on its
+  path, in the base or the pull request) is not followed: the run fails with
+  an error naming it. Replace the link with the file, or set
+  `pr-config-from-base: false`, which only reports.
 - A `pull_request` run uses the pull request's copy of your workflow, which
   can drop the scan or `fail-on` altogether. This keeps the configuration
   change visible and the files from switching checks off quietly; enforcing a

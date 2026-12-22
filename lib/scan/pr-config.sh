@@ -93,8 +93,7 @@ norm() {
 # scanned path may be a subdirectory, and a trivy.yaml there is as much a
 # configuration as one at the root. trivy-secret.yaml is Trivy's default
 # --secret-config, which can disable secret rules. Plus the Trivy config the
-# base's config.yaml names, and what a configuration that is a symlink in the
-# base points to.
+# base's config.yaml names.
 names=' trivy.yaml .trivy.yaml trivy-secret.yaml .trivyignore .trivyignore.yaml .semgrep.yaml .semgrep.yml .semgrepignore .trufflehogignore '
 watched=(.gh-security-toolkit/config.yaml)
 if g cat-file -e "$base:.gh-security-toolkit/config.yaml" 2>/dev/null; then
@@ -105,16 +104,25 @@ if g cat-file -e "$base:.gh-security-toolkit/config.yaml" 2>/dev/null; then
 		if [ -n "$n" ]; then watched+=("$n"); else echo "::warning::scanning.trivy.config '$named' is not a path inside the repository" >&2; fi
 	fi
 fi
-while IFS= read -r -d '' entry; do
-	mode=${entry%% *}
-	p=${entry#*$'\t'}
-	case "$names" in *" ${p##*/} "*) ;; *) continue ;; esac
-	[ "$mode" = 120000 ] || continue
-	link=$(g cat-file blob "$base:$p")
-	case "$p" in */*) dir=${p%/*}/ ;; *) dir="" ;; esac
-	n=$(norm "$dir$link")
-	[ -z "$n" ] || watched+=("$n")
-done < <(g ls-tree -r -z "$base")
+# Symlinks fail closed. A configuration reached through one (the file
+# itself, or a directory on its path, in the base or in the pull request)
+# would need every hop compared and restored, and one the pull request adds
+# can point anywhere. Rather than follow them, a pull request run refuses.
+covered=("${watched[@]}")
+links=()
+for rev in "$base" HEAD; do
+	while IFS= read -r -d '' entry; do
+		p=${entry#*$'\t'}
+		[ "${entry%% *}" != 120000 ] || links+=("$p")
+		case "$names" in *" ${p##*/} "*) covered+=("$p") ;; esac
+	done < <(g ls-tree -r -z "$rev")
+done
+refused=()
+for l in "${links[@]}"; do
+	for c in "${covered[@]}"; do
+		if [ "$c" = "$l" ] || [ "${c#"$l"/}" != "$c" ]; then refused+=("$l"); break; fi
+	done
+done
 
 changed=()
 while IFS= read -r -d '' p; do
@@ -125,6 +133,14 @@ while IFS= read -r -d '' p; do
 done < <(g diff --no-renames --name-only -z "$base" HEAD --)
 
 changed_json=$(printf '%s\0' "${changed[@]}" | jq -R -s -c 'split("\u0000") | map(select(. != ""))')
+
+if [ "${#refused[@]}" -gt 0 ]; then
+	r=$(printf '%s\n' "${refused[@]}" | sort -u | paste -sd, - | sed 's/,/, /g')
+	if [ "$from_base" = true ]; then
+		die "Scanner configuration reached through a symlink: $r. A pull request run cannot compare it with the base; replace the link with the file, or set pr-config-from-base: false."
+	fi
+	echo "::warning::Scanner configuration reached through a symlink: $r. Not compared; pr-config-from-base is false." >&2
+fi
 
 artifact_note=""
 [ "${INPUT_ARTIFACT:-false}" != true ] \
@@ -143,27 +159,29 @@ if [ "$from_base" = false ]; then
 	exit 0
 fi
 
-# Written from the base's blobs as they are: no checkout, so no filter or
-# working-tree-encoding from the pull request's .gitattributes applies. The
-# pull request may have made a parent directory a symlink, so the parent is
-# checked to be inside the checkout before anything is written there.
-inside() { # the deepest existing directory of $1 resolves inside the checkout
-	local d=$1 real
-	while [ ! -d "$d" ]; do d=${d%/*}; done
-	real=$(cd -- "$d" && pwd -P)
-	case "$real/" in "$repo"/*) ;; *) die "${2}: a directory on its path leads outside the checkout in this pull request" ;; esac
-}
+# Every path is checked before anything is written: each directory on it
+# that exists in the checkout must be a real directory (no symlink got past
+# the check above, but the worktree is what is written to), and a file the
+# pull request put where the base has a directory is refused, not replaced.
 for p in "${changed[@]}"; do
-	case "$p" in */*) parent=$repo/${p%/*} ;; *) parent=$repo ;; esac
-	inside "$parent" "$p"
+	d=$repo
+	rest=$p
+	while [ "${rest#*/}" != "$rest" ]; do
+		d=$d/${rest%%/*}
+		rest=${rest#*/}
+		if [ -L "$d" ] || { [ -e "$d" ] && [ ! -d "$d" ]; }; then
+			die "$p: ${d#"$repo"/} is not a directory in this pull request, so the base's file cannot be put back"
+		fi
+	done
+	[ ! -L "$repo/$p" ] || die "$p is a symlink in the checkout"
+done
+
+# Written from the base's blobs as they are: no checkout, so no filter or
+# working-tree-encoding from the pull request's .gitattributes applies.
+for p in "${changed[@]}"; do
 	rm -rf -- "${repo:?}/$p"
-	mode=$(g ls-tree -z "$base" -- "$p" | cut -d ' ' -f 1)
-	[ -n "$mode" ] || continue
-	mkdir -p -- "$parent"
-	inside "$parent" "$p"
-	if [ "$mode" = 120000 ]; then
-		ln -s -- "$(g cat-file blob "$base:$p")" "$repo/$p"
-	else
+	if g cat-file -e "$base:$p" 2>/dev/null; then
+		case "$p" in */*) mkdir -p -- "$repo/${p%/*}" ;; esac
 		g cat-file blob "$base:$p" >"$repo/$p"
 	fi
 done

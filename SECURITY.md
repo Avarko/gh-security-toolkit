@@ -191,7 +191,8 @@ therefore read the scanner configuration (`trivy.yaml`, `trivy-secret.yaml`, ign
 `.semgrep.yaml`, `.gh-security-toolkit/config.yaml`) from the base commit and
 report what the pull request changes in it (`lib/scan/pr-config.sh`). Files
 those configurations name, inline suppressions and files from an
-`fs-artifact` are not covered, and the pull request's copy of the calling
+`fs-artifact` are not covered, a configuration reached through a symlink
+fails the run, and the pull request's copy of the calling
 workflow can still drop the gate: the defence against that is review of
 `.github/`, not this toolkit.
 
