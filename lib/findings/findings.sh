@@ -164,6 +164,7 @@ in_scanned() { case " ${scanned[*]} " in *" $1 "*) return 0 ;; esac; return 1; }
 			finished_at: $manifest.run.finished_at,
 			toolkit_release: $manifest.toolkit.release,
 			config_files: $manifest.target.config_files,
+			pull_request_config: $manifest.target.pull_request_config,
 			scanners: ($manifest.scanners | map_values(.status))
 		} end),
 		counts: ($all | counts),
@@ -204,6 +205,13 @@ jq -r '
 		"Commit `\(.scan.describe // .scan.commit // "?" | code)` · toolkit `\(.scan.toolkit_release // "?" | code)` · scanners: " +
 		(.scan.scanners | to_entries | map("\(.key) \(if .value == "ok" then "✅" elif .value == "skipped" then "–" else "❌ \(.value)" end)") | join(", ")) + "\n"
 	else "" end),
+	(.scan.pull_request_config // null | if . == null then empty
+	 elif (.changed | length) > 0 then
+		"⚠️ **This pull request changes scanner configuration:** \(.changed | map("`\(code)`") | join(", ")). " +
+		(if .from_base then "Scanned with the configuration of the base commit; the change applies once merged.\n"
+		 else "Scanned with these changes\(if .note then " (\(.note | md))" else "" end).\n" end)
+	 elif .note then "ℹ️ \(.note | md)\n"
+	 else empty end),
 	"**Total:** \(.counts | countline)\n",
 	(if .comparison then
 		"### Since the previous scan\n",

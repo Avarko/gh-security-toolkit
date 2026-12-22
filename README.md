@@ -695,6 +695,7 @@ Without `fs-artifact` the workflow checks out the commit the run is for, with
 | `baseline-branch` | default branch | Only artifacts from runs on this branch are a baseline |
 | `baseline-retention-days` | repository default | 1-90 |
 | `fail-on` | `none` | `CRITICAL`, `HIGH`, `MEDIUM` or `LOW`: fail on new findings at or above it |
+| `pr-config-from-base` | `true` | On `pull_request` runs, scan with the base commit's scanner configuration ([below](#pull-requests-and-scanner-configuration)) |
 | `notify-on` | `critical_only` | `critical_only`, `high_and_critical` or `all` |
 | `slack-channel` | | With the `slack-bot-token` secret instead of a webhook |
 | `runner` | `ubuntu-24.04` | Runner of the scan job, e.g. `ubuntu-24.04-arm` for an arm64 image, or `ubuntu-24.04-firewall` ([egress firewall](#egress-firewall-technical-preview)) |
@@ -721,6 +722,35 @@ findings" and "did not run". Judge a scanner by its `status`, not by its
 `file`: a Semgrep that failed still leaves its report, for the errors in it.
 Its schema is [`lib/scan/manifest.schema.json`](lib/scan/manifest.schema.json).
 A finding can be reproduced with `scanx scan` on the same commit.
+
+#### Pull requests and scanner configuration
+
+The scans honour the project's own files: `trivy.yaml`, `.trivyignore`,
+`.semgrep.yaml` (which replaces the default rulesets), `.semgrepignore`,
+`.trufflehogignore`, and in `security-scan.yml`
+`.gh-security-toolkit/config.yaml` and the Trivy config it names. Read from a
+pull request, they would let it pass its own gate: an empty `.semgrep.yaml`
+and Semgrep finds nothing. So on a `pull_request` run `scan.yml` and
+`security-scan.yml` put the base commit's versions of these files back before
+scanning (the checkout is the merge commit, fetched with its parents for
+this). A change to them takes effect once it is merged; until then the job
+summary says **This pull request changes scanner configuration: ...**, and
+`manifest.json` records it under `target.pull_request_config`. A pull request
+that adds an ignore for a false positive therefore still fails `fail-on`:
+merge it past the check after review, or set `pr-config-from-base: false` to
+scan with the pull request's files (the change is still reported).
+
+What this does not cover:
+- Files with an `fs-artifact` are the build's: their configuration is not
+  compared, and the manifest says so.
+- Files a configuration names, such as the rule directories in a
+  `.semgrep.yaml` or a `trivy.yaml`'s `ignorefile`, and inline suppressions
+  (`nosemgrep`, `trivy:ignore`) come from the pull request.
+- A `pull_request` run uses the pull request's copy of your workflow, which
+  can drop the scan or `fail-on` altogether. This keeps the configuration
+  change visible and the files from switching checks off quietly; enforcing a
+  gate on pull requests needs CODEOWNERS review of `.github/` and these files,
+  or a ruleset's required workflow.
 
 `path` may contain only letters, digits and `. _ / @ + = , : ~ -`, and
 `image-ref` only what an image reference can: the values reach `make`, which

@@ -73,6 +73,16 @@ on:
         type: string
         required: false
         default: ""
+      pr-config-from-base:
+        description: >
+          On pull_request runs, scan with the base commit's scanner
+          configuration (trivy.yaml, .trivyignore, .semgrep.yaml,
+          .semgrepignore, .trufflehogignore), so a pull request cannot
+          switch off the checks it is judged by. Its changes to them are
+          reported either way. 'false': use the pull request's.
+        type: boolean
+        required: false
+        default: true
       secret-scan:
         description: "'true': also scan the files (not the history) for secrets with TruffleHog; its findings join findings.json."
         type: boolean
@@ -231,6 +241,7 @@ jobs:
         with:
           path: src
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
 
       - name: Download the files to scan
         if: inputs.fs-artifact != ''
@@ -246,6 +257,20 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: _toolkit
           persist-credentials: false
+
+      # On a pull_request run the checkout is the merge commit; with its
+      # parents the base's scanner configuration can be put back before
+      # anything reads it (lib/scan/pr-config.sh).
+      - name: Scanner configuration of the base commit
+        if: github.event_name == 'pull_request'
+        env:
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+          INPUT_REPO: src
+          INPUT_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          INPUT_FROM_BASE: ${{ inputs.pr-config-from-base }}
+          INPUT_ARTIFACT: ${{ inputs.fs-artifact != '' }}
+          INPUT_OUTPUT: ${{ runner.temp }}/pr-config.json
+        run: '"$TOOLKIT/lib/scan/pr-config.sh"'
 
       - name: Download the image
         if: inputs.image-artifact != ''
@@ -278,6 +303,7 @@ jobs:
           INPUT_FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
           INPUT_TARGET_COMMIT: ${{ github.sha }}
           INPUT_TARGET_REMOTE: ${{ github.server_url }}/${{ github.repository }}
+          INPUT_PR_CONFIG: ${{ runner.temp }}/pr-config.json
         run: '"$TOOLKIT/lib/scan/scan.sh"'
 
       - name: Scan for secrets

@@ -189,6 +189,16 @@ first one, or if every one were deleted) follows main's tip; a clone already
 on a release stays there, and the 14-day floor refuses scans once no check
 has confirmed it is the newest release.
 
+On a pull request, the scanned code and the configuration that judges it
+come from the same untrusted change. `scan.yml` and `security-scan.yml`
+therefore read the scanner configuration (`trivy.yaml`, ignore files,
+`.semgrep.yaml`, `.gh-security-toolkit/config.yaml`) from the base commit and
+report what the pull request changes in it (`lib/scan/pr-config.sh`). Files
+those configurations name, inline suppressions and files from an
+`fs-artifact` are not covered, and the pull request's copy of the calling
+workflow can still drop the gate: the defence against that is review of
+`.github/`, not this toolkit.
+
 Boundary (4) is defended in the client, and a client is not where isolation can be enforced -- per-tenant
 hosting is (F-7).
 

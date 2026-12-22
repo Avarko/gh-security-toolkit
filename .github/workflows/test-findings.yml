@@ -15,6 +15,7 @@ on:
       - lib/trufflehog/**
       - lib/findings/**
       - lib/slack/**
+      - lib/scan/pr-config.sh
       - image.ref
       - .github/workflows/test-findings.yml
   push:
@@ -23,6 +24,7 @@ on:
       - lib/trufflehog/**
       - lib/findings/**
       - lib/slack/**
+      - lib/scan/pr-config.sh
       - image.ref
       - .github/workflows/test-findings.yml
   workflow_dispatch:
@@ -403,3 +405,91 @@ jobs:
         env:
           APIFAIL: ${{ steps.apifail.outcome }}
         run: '[ "$APIFAIL" = failure ] || { echo "::error::a failed artifact listing should fail the step"; exit 1; }'
+
+  pr-config:
+    name: lib/scan/pr-config.sh
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A pull request's merge commit, checked out as actions/checkout does
+      # (the merge ref, fetch-depth 2), changing configuration and code.
+      - name: Base configuration restored, changes reported
+        env:
+          TOOLKIT: ${{ github.workspace }}
+          W: ${{ runner.temp }}/pr-config
+        run: |
+          mkdir -p "$W"
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          cd "$W"
+          export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
+          git init -q -b main origin && cd origin
+          mkdir -p .gh-security-toolkit sub cfg
+          printf 'rules: [{id: r, pattern: eval(...), message: m, languages: [python], severity: ERROR}]\n' > .semgrep.yaml
+          printf 'severity: [HIGH, CRITICAL]\n' > sub/trivy.yaml
+          printf 'scanning:\n  trivy:\n    config: cfg/ci-trivy.yml\n' > .gh-security-toolkit/config.yaml
+          printf 'severity: [CRITICAL]\n' > cfg/ci-trivy.yml
+          echo 'print(1)' > app.py
+          git add -A && git commit -qm base
+          git switch -qc pr
+          : > .semgrep.yaml
+          echo CVE-2099-0001 > sub/.trivyignore
+          printf 'severity: [LOW]\n' > cfg/ci-trivy.yml
+          echo 'eval(x)' >> app.py
+          git add -A && git commit -qm pr
+          head=$(git rev-parse HEAD)
+          git switch -q main && echo more > other.txt && git add -A && git commit -qm main2
+          base=$(git rev-parse HEAD)
+          git merge -q --no-ff -m merge pr
+          git update-ref refs/pull/1/merge HEAD && git reset -q --hard "$base"
+          cd ..
+          # What actions/checkout does: the merge ref, fetch-depth 2.
+          git init -q src && git -C src fetch -q --depth 2 "file://$W/origin" refs/pull/1/merge && git -C src checkout -q FETCH_HEAD
+
+          INPUT_REPO=src INPUT_PR_HEAD=$head INPUT_OUTPUT=$W/out.json "$TOOLKIT/lib/scan/pr-config.sh" 2> "$W/err"
+          cat "$W/err"
+          jq -e --arg b "$base" '.from_base == true and .base_commit == $b
+          	and (.changed | sort) == [".semgrep.yaml", "cfg/ci-trivy.yml", "sub/.trivyignore"]' "$W/out.json" >/dev/null \
+          	|| fail "unexpected result: $(cat "$W/out.json")"
+          [ -s src/.semgrep.yaml ] || fail ".semgrep.yaml was not restored"
+          [ ! -e src/sub/.trivyignore ] || fail "the added .trivyignore is still there"
+          grep -q CRITICAL src/cfg/ci-trivy.yml || fail "the Trivy config config.yaml names was not restored"
+          grep -q 'eval(x)' src/app.py || fail "code was changed: only configuration may be"
+          grep -q 'changes scanner configuration' "$W/err" || fail "no warning"
+          echo "restore: ok"
+
+          # Reported only, with pr-config-from-base false.
+          git -C src checkout -q -- . && git -C src clean -qfd
+          INPUT_REPO=src INPUT_PR_HEAD=$head INPUT_FROM_BASE=false INPUT_OUTPUT=$W/out2.json "$TOOLKIT/lib/scan/pr-config.sh" 2>/dev/null
+          jq -e '.from_base == false and (.changed | length) == 3' "$W/out2.json" >/dev/null || fail "from-base false: $(cat "$W/out2.json")"
+          [ ! -s src/.semgrep.yaml ] || fail "from-base false restored anyway"
+          echo "report only: ok"
+
+          # No git (scan.yml with fs-artifact): a note, nothing compared.
+          mkdir nogit && INPUT_REPO=nogit INPUT_PR_HEAD=$head INPUT_OUTPUT=$W/out3.json "$TOOLKIT/lib/scan/pr-config.sh" 2>/dev/null
+          jq -e '.from_base == false and .changed == null and (.note | test("no git history"))' "$W/out3.json" >/dev/null || fail "no git: $(cat "$W/out3.json")"
+          echo "no git: ok"
+
+          # Not the merge commit (fetch-depth 1): a note.
+          git init -q shallow && git -C shallow fetch -q --depth 1 "file://$W/origin" refs/pull/1/merge && git -C shallow checkout -q FETCH_HEAD
+          INPUT_REPO=shallow INPUT_PR_HEAD=$head INPUT_OUTPUT=$W/out4.json "$TOOLKIT/lib/scan/pr-config.sh" 2>/dev/null
+          jq -e '.from_base == false and (.note | test("merge commit"))' "$W/out4.json" >/dev/null || fail "depth 1: $(cat "$W/out4.json")"
+          echo "depth 1: ok"
+
+          # Not a pull request: nothing written.
+          INPUT_REPO=src INPUT_PR_HEAD= INPUT_OUTPUT=$W/out5.json "$TOOLKIT/lib/scan/pr-config.sh"
+          [ ! -e "$W/out5.json" ] || fail "wrote a result outside a pull request"
+          echo "push: ok"
+
+          # FINDINGS.md says so.
+          mkdir scan
+          jq -n --slurpfile p "$W/out.json" '{format_version:"2.0",toolkit:{release:"x"},target:{git:{commit:"c"},config_files:[],pull_request_config:$p[0]},run:{},scanners:{fs:{status:"skipped",file:null},config:{status:"skipped",file:null},image:{status:"skipped",file:null},semgrep:{status:"skipped",file:null}}}' > scan/manifest.json
+          INPUT_CHANNEL=pr "$TOOLKIT/lib/findings/findings.sh" scan >/dev/null
+          grep -F 'This pull request changes scanner configuration' scan/FINDINGS.md | grep -qF 'sub/.trivyignore' || { cat scan/FINDINGS.md; fail "FINDINGS.md does not name the changed files"; }
+          jq -e '.scan.pull_request_config.from_base == true' scan/findings.json >/dev/null || fail "findings.json lacks pull_request_config"
+          echo "FINDINGS.md: ok"

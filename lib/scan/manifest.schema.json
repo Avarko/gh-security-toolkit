@@ -150,7 +150,47 @@
           "items": {
             "type": "string"
           },
-          "description": "Project configuration files present in the scanned path that the scans honour: trivy.yaml, .trivy.yaml, .trivyignore, .trivyignore.yaml, .semgrep.yaml, .semgrep.yml, .semgrepignore, .trufflehogignore (read by TruffleHog: secret-scan.yml, and scan.yml with secret-scan). A .semgrep.yaml replaces the default rulesets."
+          "description": "Project configuration files present in the scanned path that the scans honour: trivy.yaml, .trivy.yaml, .trivyignore, .trivyignore.yaml, .semgrep.yaml, .semgrep.yml, .semgrepignore, .trufflehogignore (read by TruffleHog: secret-scan.yml, and scan.yml with secret-scan). A .semgrep.yaml replaces the default rulesets. On a pull_request run with pull_request_config.from_base, these are the base commit's."
+        },
+        "pull_request_config": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "null except on pull_request runs. Whether the scanner configuration was taken from the base commit, which one, and which configuration files (repository paths) the pull request changes; changed is null when it could not be compared, and note says why.",
+          "required": [
+            "from_base",
+            "base_commit",
+            "changed",
+            "note"
+          ],
+          "properties": {
+            "from_base": {
+              "type": "boolean"
+            },
+            "base_commit": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "changed": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "note": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
         },
         "image": {
           "type": [
