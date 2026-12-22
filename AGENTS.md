@@ -251,7 +251,7 @@ jobs:
 
   security-scan:
     needs: build
-    uses: Avarko/gh-security-toolkit/.github/workflows/security-scan.yml@<release commit>  # v3.0.0
+    uses: Avarko/gh-security-toolkit/.github/workflows/security-scan.yml@935790fc8cf164b660440a005e34a1b99de14be8  # v3.0.1
     permissions:
       contents: read
       actions: write

@@ -596,7 +596,7 @@ value except the one that matters.
 Pin by commit, with the release after it:
 
 ```yaml
-uses: Avarko/gh-security-toolkit/.github/workflows/scan.yml@<release commit>  # v3.0.0
+uses: Avarko/gh-security-toolkit/.github/workflows/scan.yml@935790fc8cf164b660440a005e34a1b99de14be8  # v3.0.1
 ```
 
 Dependabot's `github-actions` ecosystem reads the comment and proposes each

@@ -39,7 +39,7 @@ permissions: {}
 
 jobs:
   secret-scan:
-    uses: Avarko/gh-security-toolkit/.github/workflows/secret-scan.yml@<release commit>  # v3.0.0
+    uses: Avarko/gh-security-toolkit/.github/workflows/secret-scan.yml@935790fc8cf164b660440a005e34a1b99de14be8  # v3.0.1
     permissions:
       contents: read
     with:
@@ -54,7 +54,7 @@ instead.
 
 ```yaml
   secret-audit:
-    uses: Avarko/gh-security-toolkit/.github/workflows/secret-scan.yml@<release commit>  # v3.0.0
+    uses: Avarko/gh-security-toolkit/.github/workflows/secret-scan.yml@935790fc8cf164b660440a005e34a1b99de14be8  # v3.0.1
     permissions:
       contents: read
     with:
