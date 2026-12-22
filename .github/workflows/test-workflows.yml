@@ -33,8 +33,6 @@ on:
       - image.ref
       - Makefile.scanners
       - dashboard/**
-      - scripts/github_pages_builder.java
-      - src/**
   push:
     branches: [main]
     paths:
@@ -47,8 +45,6 @@ on:
       - image.ref
       - Makefile.scanners
       - dashboard/**
-      - scripts/github_pages_builder.java
-      - src/**
   workflow_dispatch:
   workflow_call:
 
