@@ -1,5 +1,6 @@
 # Runs the scripts behind secret-scan.yml and scan.yml's findings
-# (lib/trufflehog, lib/findings, lib/slack) against fixtures with known
+# (lib/trufflehog, lib/findings, lib/slack), and the restore of the Pages
+# site data (lib/pages/restore-history.sh), against fixtures with known
 # content, and checks for specific results -- a scanner that read nothing
 # looks exactly like one that found nothing. test-workflows.yml calls the
 # workflows themselves.
@@ -16,6 +17,7 @@ on:
       - lib/findings/**
       - lib/slack/**
       - lib/scan/pr-config.sh
+      - lib/pages/restore-history.sh
       - image.ref
       - .github/workflows/test-findings.yml
   push:
@@ -25,6 +27,7 @@ on:
       - lib/findings/**
       - lib/slack/**
       - lib/scan/pr-config.sh
+      - lib/pages/restore-history.sh
       - image.ref
       - .github/workflows/test-findings.yml
   workflow_dispatch:
@@ -270,6 +273,76 @@ jobs:
           HAS_CHANGES: ${{ steps.slack.outputs.has_changes }}
         run: '[ "$HAS_CHANGES" = true ] || { echo "::error::has_changes should be true"; exit 1; }'
 
+  restore-history:
+    name: lib/pages/restore-history.sh
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Archives as archive-scan-history.sh makes them, with and without
+      # files the site builder never writes.
+      - name: Takes what the builder writes, leaves out the rest
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/rh"; mkdir -p "$t"
+          mk() {  # name; files under $t/src-<name> are its content
+            (cd "$t/src-$1" && tar -czf "$t/in-$1/scan-history.tar.gz" data)
+          }
+          src="$t/src-good"; mkdir -p "$src/data/hist" "$src/data/runs/ci/20260101-000000/coverage/jacoco-resources" "$src/data/runs/ci/20260101-000000/tests" "$t/in-good"
+          echo '{"scans":[{"channel":"ci","timestamp":"20260101-000000"}]}' > "$src/data/hist/scan-history.json"
+          echo '{"reports":[]}' > "$src/data/hist/test-report-history.json"
+          echo '{}' > "$src/data/runs/ci/20260101-000000/trivy-fs-results.json"
+          echo '{}' > "$src/data/runs/ci/20260101-000000/scan-run.json"
+          echo '<html>' > "$src/data/runs/ci/20260101-000000/coverage/index.html"
+          echo 'x' > "$src/data/runs/ci/20260101-000000/coverage/jacoco-resources/report.js"
+          echo '<html>' > "$src/data/runs/ci/20260101-000000/tests/index.html"
+          # Not the builder's: served from the dashboard's origin if kept.
+          echo '<script>' > "$src/data/evil.html"
+          echo 'x' > "$src/data/hist/app.js"
+          echo 'x' > "$src/data/runs/ci/20260101-000000/index.html"
+          mk good
+          lib/pages/restore-history.sh "$t/in-good" "$t/out-good" 2> "$t/err"
+          cat "$t/err"
+          o="$t/out-good/data"
+          for f in hist/scan-history.json hist/test-report-history.json runs/ci/20260101-000000/trivy-fs-results.json \
+                   runs/ci/20260101-000000/scan-run.json runs/ci/20260101-000000/coverage/index.html \
+                   runs/ci/20260101-000000/coverage/jacoco-resources/report.js runs/ci/20260101-000000/tests/index.html; do
+            [ -f "$o/$f" ] || { echo "::error::$f was not restored"; exit 1; }
+          done
+          for f in evil.html hist/app.js runs/ci/20260101-000000/index.html; do
+            [ ! -e "$o/$f" ] || { echo "::error::$f was restored"; exit 1; }
+          done
+          grep -q 'left out' "$t/err" || { echo "::error::no warning about the files left out"; exit 1; }
+
+      - name: Refuses a history the builder did not write
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/rh"
+          for bad in '{"scans":{}}' '[]' '{"scans":[{"channel":1,"timestamp":"x"}]}' 'not json'; do
+            rm -rf "$t/src-bad" "$t/in-bad" "$t/out-bad"
+            mkdir -p "$t/src-bad/data/hist" "$t/in-bad"
+            printf '%s\n' "$bad" > "$t/src-bad/data/hist/scan-history.json"
+            (cd "$t/src-bad" && tar -czf "$t/in-bad/scan-history.tar.gz" data)
+            if lib/pages/restore-history.sh "$t/in-bad" "$t/out-bad"; then
+              echo "::error::restored a history of $bad"; exit 1
+            fi
+            [ ! -e "$t/out-bad/data/hist/scan-history.json" ] || { echo "::error::left $bad in place"; exit 1; }
+          done
+
+      - name: Restores nothing from an archive with nothing of the builder's
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/rh"
+          mkdir -p "$t/src-none/data" "$t/in-none"
+          echo x > "$t/src-none/data/index.html"
+          (cd "$t/src-none" && tar -czf "$t/in-none/scan-history.tar.gz" data)
+          lib/pages/restore-history.sh "$t/in-none" "$t/out-none"
+          [ -z "$(find "$t/out-none/data" -type f)" ] || { echo "::error::restored files from it"; find "$t/out-none"; exit 1; }
+
   findings-artifact:
     name: lib/findings/fetch-baseline.sh
     runs-on: ubuntu-24.04
@@ -305,24 +378,39 @@ jobs:
           artifact 5 other "$prev"   # right name, but another channel's findings
           # Doctored: today's findings, so nothing would be new. Served under
           # every decoy id; none of them may be downloaded at all.
-          for id in 6 7 8 9; do artifact "$id" ci "$cur"; done
+          for id in 4 6 7 8 9 10 11; do artifact "$id" ci "$cur"; done
           entry() {  # id, created_at, branch, repository_id, head_repository_id, run id, expired
             jq -n --argjson id "$1" --arg c "$2" --arg b "$3" --argjson r "$4" --argjson h "$5" --argjson run "$6" --argjson e "$7" \
               '{id: $id, name: "security-findings-ci", size_in_bytes: 900, expired: $e, created_at: $c,
                 workflow_run: {id: $run, repository_id: $r, head_repository_id: $h, head_branch: $b}}'
           }
           run="$GITHUB_RUN_ID"; fork=$((REPO_ID + 1))
-          # Two pages, as gh --paginate prints them.
+          # Two pages, as gh --paginate prints them. 10, 11 and 4 pass every
+          # check the listing allows; their runs do not: another workflow
+          # file, a workflow_run and a pull_request_target run.
           {
+            jq -n --argjson a "$(entry 10 2026-01-10T00:00:00Z main "$REPO_ID" "$REPO_ID" 110 false)" \
+                  --argjson b "$(entry 11 2026-01-09T12:00:00Z main "$REPO_ID" "$REPO_ID" 111 false)" \
+                  --argjson c "$(entry 4 2026-01-09T06:00:00Z main "$REPO_ID" "$REPO_ID" 104 false)" \
+                  '{total_count: 9, artifacts: [$a, $b, $c]}'
             jq -n --argjson a "$(entry 9 2026-01-09T00:00:00Z main "$REPO_ID" "$fork" 109 false)" \
                   --argjson b "$(entry 8 2026-01-08T00:00:00Z feature "$REPO_ID" "$REPO_ID" 108 false)" \
                   --argjson c "$(entry 7 2026-01-07T00:00:00Z main "$REPO_ID" "$REPO_ID" "$run" false)" \
-                  '{total_count: 6, artifacts: [$a, $b, $c]}'
+                  '{total_count: 9, artifacts: [$a, $b, $c]}'
             jq -n --argjson a "$(entry 6 2026-01-06T00:00:00Z main "$REPO_ID" "$REPO_ID" 106 true)" \
                   --argjson b "$(entry 5 2026-01-05T00:00:00Z main "$REPO_ID" "$REPO_ID" 105 false)" \
                   --argjson c "$(entry 3 2026-01-03T00:00:00Z main "$REPO_ID" "$REPO_ID" 103 false)" \
-                  '{total_count: 6, artifacts: [$a, $b, $c]}'
+                  '{total_count: 9, artifacts: [$a, $b, $c]}'
           } > "$stub/listing-all.json"
+          # The runs behind them: event and workflow file.
+          this=.github/workflows/test-findings.yml
+          jq -n --arg run "$run" --arg this "$this" '{
+            ($run): {event: "pull_request", path: $this},
+            "110": {event: "push", path: ".github/workflows/nightly.yml"},
+            "111": {event: "workflow_run", path: $this},
+            "104": {event: "pull_request_target", path: $this},
+            "105": {event: "schedule", path: $this},
+            "103": {event: "push", path: $this}}' > "$stub/runs.json"
           jq -c 'del(.artifacts[] | select(.id == 3 or .id == 5))' "$stub/listing-all.json" > "$stub/listing-decoys.json"
           cp "$stub/listing-all.json" "$stub/listing.json"
           cat > "$stub/bin/gh" <<'GH'
@@ -335,6 +423,9 @@ jobs:
               cat "$stub/listing.json" ;;
             "api repos/$GITHUB_REPOSITORY/actions/artifacts/"*"/zip")
               id="${2#"repos/$GITHUB_REPOSITORY/actions/artifacts/"}"; cat "$stub/art-${id%/zip}.zip" ;;
+            "api repos/$GITHUB_REPOSITORY/actions/runs/"*)
+              id="${2#"repos/$GITHUB_REPOSITORY/actions/runs/"}"
+              jq -e --arg id "$id" '.[$id] // error("no run \($id)")' "$stub/runs.json" ;;
             *) echo "stub gh: unexpected call: $*" >&2; exit 2 ;;
           esac
           GH
@@ -372,6 +463,31 @@ jobs:
           [ "$(jq -c '[.comparison.fixed[].id]' "$F")" = '["CVE-2000-0002"]' ] || { echo "::error::wrong fixed findings"; exit 1; }
           downloads=$(grep -o 'artifacts/[0-9]*/zip' "$RUNNER_TEMP/ghstub/calls" | tr '\n' ' ')
           [ "$downloads" = "artifacts/5/zip artifacts/3/zip " ] || { echo "::error::downloaded: $downloads (expected 5, then 3)"; exit 1; }
+
+      - name: Another workflow's baseline, named
+        id: other
+        env:
+          INPUT_CHANNEL: ci
+          INPUT_BASELINE_BRANCH: main
+          INPUT_BASELINE_WORKFLOW: .github/workflows/nightly.yml
+          REPOSITORY_ID: ${{ github.repository_id }}
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/ghstub/calls"
+          lib/findings/fetch-baseline.sh "$RUNNER_TEMP/baseline-other"
+          downloads=$(grep -o 'artifacts/[0-9]*/zip' "$RUNNER_TEMP/ghstub/calls" | tr '\n' ' ')
+          [ "$downloads" = "artifacts/10/zip " ] || { echo "::error::downloaded: $downloads (expected 10 only)"; exit 1; }
+
+      - name: A baseline-workflow outside .github/workflows is refused
+        env:
+          INPUT_CHANNEL: ci
+          INPUT_BASELINE_BRANCH: main
+          INPUT_BASELINE_WORKFLOW: ../x.yml
+          REPOSITORY_ID: ${{ github.repository_id }}
+        run: |
+          if lib/findings/fetch-baseline.sh "$RUNNER_TEMP/baseline-bad"; then
+            echo "::error::baseline-workflow ../x.yml was accepted"; exit 1
+          fi
 
       - name: Only decoys
         run: cp "$RUNNER_TEMP/ghstub/listing-decoys.json" "$RUNNER_TEMP/ghstub/listing.json"

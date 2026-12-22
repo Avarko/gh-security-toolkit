@@ -14,10 +14,20 @@
 # marks its findings as known. The current run is skipped too: a re-run would
 # compare with its own first attempt and could miss what is new.
 #
+# And only runs of one workflow file, started by push, schedule or
+# workflow_dispatch. A pull_request_target or workflow_run run also reports
+# the default branch while it may run a fork's code, and another workflow on
+# that branch (one that builds pull requests' code, say) could upload an
+# artifact of the same name. The workflow is the current run's own unless
+# baseline-workflow names another (a pull request workflow comparing with a
+# nightly one). The artifact listing does not carry the event or the file, so
+# each candidate's run is looked up: at most MAX_RUNS of them.
+#
 # Environment:
-#   INPUT_CHANNEL          the channel (required)
-#   INPUT_BASELINE_BRANCH  the branch; empty: the repository's default branch
-#   REPOSITORY_ID          github.repository_id
+#   INPUT_CHANNEL            the channel (required)
+#   INPUT_BASELINE_BRANCH    the branch; empty: the repository's default branch
+#   INPUT_BASELINE_WORKFLOW  .github/workflows/<file>; empty: this run's own
+#   REPOSITORY_ID            github.repository_id
 #   GITHUB_REPOSITORY, GITHUB_RUN_ID, GH_TOKEN
 # Usage: fetch-baseline.sh <out-dir>
 # Writes <out-dir>/findings.json when there is a baseline, and found=true or
@@ -37,6 +47,16 @@ if [ -z "$branch" ]; then
 		|| { echo "::error::could not read the default branch of ${GITHUB_REPOSITORY}"; exit 1; }
 fi
 [ -n "$branch" ] || { echo "::error::could not tell the default branch; set baseline-branch"; exit 1; }
+
+workflow=${INPUT_BASELINE_WORKFLOW:-}
+if [ -z "$workflow" ]; then
+	[[ ${GITHUB_RUN_ID:-} =~ ^[0-9]+$ ]] || { echo "::error::GITHUB_RUN_ID is empty"; exit 1; }
+	workflow=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" | jq -r '.path // ""') \
+		|| { echo "::error::could not read this run's workflow file; the token needs actions: read"; exit 1; }
+fi
+[[ $workflow =~ ^\.github/workflows/[A-Za-z0-9._-]+\.ya?ml$ ]] \
+	|| { echo "::error::baseline-workflow '$workflow': a file under .github/workflows/"; exit 1; }
+MAX_RUNS=20
 
 name="security-findings-${channel}"
 mkdir -p "$out"
@@ -58,12 +78,28 @@ ids=$(printf '%s\n' "$listing" | jq -rs \
 	     and .workflow_run.head_repository_id == $repo
 	     and .workflow_run.id != $run
 	     and .size_in_bytes <= 52428800)]
-	| sort_by(.created_at) | reverse | .[] | "\(.id)\t\(.workflow_run.id)"' | awk 'NR <= 5')
+	| sort_by(.created_at) | reverse | .[] | "\(.id)\t\(.workflow_run.id)"' | awk -v max="$MAX_RUNS" 'NR <= max')
 
 found=false
+downloads=0
+skipped=0
 while IFS=$'\t' read -r id run_id; do
 	[ -n "$id" ] || continue
-	[[ $id =~ ^[0-9]+$ ]] || { echo "::error::unexpected artifact id '$id'"; exit 1; }
+	[[ $id =~ ^[0-9]+$ && $run_id =~ ^[0-9]+$ ]] || { echo "::error::unexpected artifact '$id' of run '$run_id'"; exit 1; }
+	run_info=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}" | jq -r '"\(.event // "")\t\(.path // "")"') \
+		|| { echo "::error::could not read run $run_id"; exit 1; }
+	IFS=$'\t' read -r event path <<<"$run_info"
+	case "$event" in
+		push | schedule | workflow_dispatch) ;;
+		*) echo "Skipped artifact $id: run $run_id was started by '$event'"; skipped=$((skipped + 1)); continue ;;
+	esac
+	if [ "$path" != "$workflow" ]; then
+		echo "Skipped artifact $id: run $run_id is of $path, not $workflow"
+		skipped=$((skipped + 1))
+		continue
+	fi
+	downloads=$((downloads + 1))
+	[ "$downloads" -le 5 ] || break
 	gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}/zip" >"$work/artifact.zip" \
 		|| { echo "::error::could not download artifact $id ($name)"; exit 1; }
 	rm -f "$work/findings.json"
@@ -80,8 +116,10 @@ while IFS=$'\t' read -r id run_id; do
 	fi
 done <<<"$ids"
 
-if [ "$found" = false ] && [ -n "$ids" ]; then
+if [ "$found" = false ] && [ "$downloads" -gt 0 ]; then
 	echo "::warning::none of the newest artifacts named $name has a findings.json of channel '$channel'; nothing to compare with"
+elif [ "$found" = false ] && [ "$skipped" -gt 0 ]; then
+	echo "::warning::$skipped artifact(s) named $name came from runs this baseline does not trust (not a push, schedule or workflow_dispatch run of $workflow); nothing to compare with"
 elif [ "$found" = false ]; then
 	echo "No previous scan: no artifact $name from a run on $branch; nothing to compare with"
 fi

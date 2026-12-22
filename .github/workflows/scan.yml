@@ -108,6 +108,14 @@ on:
         type: string
         required: false
         default: ""
+      baseline-workflow:
+        description: >
+          Only artifacts from push, schedule or workflow_dispatch runs of this
+          workflow file (.github/workflows/<file>) are a baseline. Default:
+          the calling workflow's own file.
+        type: string
+        required: false
+        default: ""
       baseline-retention-days:
         description: "Days to keep a saved baseline (1-90). 0: the repository's default."
         type: number
@@ -187,6 +195,7 @@ jobs:
           OUT: ${{ runner.temp }}/baseline
           INPUT_CHANNEL: ${{ inputs.channel }}
           INPUT_BASELINE_BRANCH: ${{ inputs.baseline-branch }}
+          INPUT_BASELINE_WORKFLOW: ${{ inputs.baseline-workflow }}
           REPOSITORY_ID: ${{ github.repository_id }}
         run: '"$TOOLKIT/lib/findings/fetch-baseline.sh" "$OUT"'
 

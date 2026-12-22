@@ -111,13 +111,26 @@ can upload an artifact of any name. So the artifacts taken from other runs --
 the Pages site data and the findings baseline -- are only those of runs of
 this repository on its default branch (`head_branch`, `repository_id` and
 `head_repository_id` checked; the baseline also excludes the current run),
-and `publish: pages` itself runs on the default branch only,
-and the site data is restored only if it holds nothing but `data/`
-(`lib/pages/restore-history.sh`); anything else would be deployed. Hand-overs
+started by `push`, `schedule` or `workflow_dispatch`: a `pull_request_target`
+or `workflow_run` run reports the default branch while it may run a fork's
+code. The artifact listing carries neither the event nor the workflow file,
+so each candidate's run is looked up (at most 20). The baseline is also taken
+only from runs of one workflow file, the caller's own unless
+`baseline-workflow` names another; the site data from any workflow file,
+since every workflow that publishes to the site shares one history.
+`publish: pages` itself runs on the default branch, from those three events,
+only. The site data is restored only if it holds nothing but `data/`, and of
+that only the files the site builder writes (the history files, each run's
+result JSON, a test report's `coverage/` and `tests/`); anything else under
+`data/` is left out, and a history file of another shape stops the restore
+(`lib/pages/restore-history.sh`). What is not checked is which *job* of a
+trusted run uploaded an artifact: a step in such a run that runs untrusted
+code (a compromised build dependency, say) can still upload one under the
+same name. Signing the archive in the build job and verifying the signer on
+restore would close that; it is not done. Hand-overs
 between the jobs of one run are passed by artifact id, so two calls in one run
 cannot take each other's. A baseline should be saved only from push and
-schedule runs: a `pull_request_target` or `workflow_run` run reports the
-default branch while it may carry a fork's code. The cleanup jobs delete only
+schedule runs; one saved from another event is not read. The cleanup jobs delete only
 site data older than their own run's, so overlapping runs cannot delete each
 other's copy.
 
