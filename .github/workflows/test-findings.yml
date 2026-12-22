@@ -333,6 +333,22 @@ jobs:
             [ ! -e "$t/out-bad/data/hist/scan-history.json" ] || { echo "::error::left $bad in place"; exit 1; }
           done
 
+      # A directory with an allowed file's name, appended after the file:
+      # tar takes a listed name for every member of that name, and would
+      # extract the directory's content with it unless told not to recurse.
+      - name: A directory named like an allowed file brings nothing in
+        run: |
+          set -euo pipefail
+          t="$RUNNER_TEMP/rh"; r=data/runs/ci/20260101-000000
+          mkdir -p "$t/src-f/$r" "$t/src-d/$r/scan-run.json" "$t/in-dir"
+          echo '{}' > "$t/src-f/$r/scan-run.json"
+          echo '<script>' > "$t/src-d/$r/scan-run.json/evil.html"
+          tar -cf "$t/dir.tar" -C "$t/src-f" data
+          tar -rf "$t/dir.tar" -C "$t/src-d" data
+          gzip -c "$t/dir.tar" > "$t/in-dir/scan-history.tar.gz"
+          lib/pages/restore-history.sh "$t/in-dir" "$t/out-dir" || true
+          [ -z "$(find "$t/out-dir" -name evil.html)" ] || { echo "::error::evil.html was restored"; exit 1; }
+
       - name: Restores nothing from an archive with nothing of the builder's
         run: |
           set -euo pipefail
@@ -378,17 +394,24 @@ jobs:
           artifact 5 other "$prev"   # right name, but another channel's findings
           # Doctored: today's findings, so nothing would be new. Served under
           # every decoy id; none of them may be downloaded at all.
-          for id in 4 6 7 8 9 10 11; do artifact "$id" ci "$cur"; done
+          for id in 4 6 7 8 9 10 11 12 13 14; do artifact "$id" ci "$cur"; done
+          sha() { printf '%040d' "$1"; }  # the commit of artifact <id>'s run
           entry() {  # id, created_at, branch, repository_id, head_repository_id, run id, expired
-            jq -n --argjson id "$1" --arg c "$2" --arg b "$3" --argjson r "$4" --argjson h "$5" --argjson run "$6" --argjson e "$7" \
+            jq -n --argjson id "$1" --arg c "$2" --arg b "$3" --argjson r "$4" --argjson h "$5" --argjson run "$6" --argjson e "$7" --arg sha "$(sha "$1")" \
               '{id: $id, name: "security-findings-ci", size_in_bytes: 900, expired: $e, created_at: $c,
-                workflow_run: {id: $run, repository_id: $r, head_repository_id: $h, head_branch: $b}}'
+                workflow_run: {id: $run, repository_id: $r, head_repository_id: $h, head_branch: $b, head_sha: $sha}}'
           }
           run="$GITHUB_RUN_ID"; fork=$((REPO_ID + 1))
-          # Two pages, as gh --paginate prints them. 10, 11 and 4 pass every
-          # check the listing allows; their runs do not: another workflow
-          # file, a workflow_run and a pull_request_target run.
+          # Three pages, as gh --paginate prints them. 14, 13, 12, 10, 11 and
+          # 4 pass every check the listing allows; their runs do not: a
+          # commit unknown to the repository, one not on main (a tag named
+          # main), no call of scan.yml, another workflow file, a
+          # workflow_run and a pull_request_target run.
           {
+            jq -n --argjson a "$(entry 14 2026-01-13T00:00:00Z main "$REPO_ID" "$REPO_ID" 114 false)" \
+                  --argjson b "$(entry 13 2026-01-12T00:00:00Z main "$REPO_ID" "$REPO_ID" 113 false)" \
+                  --argjson c "$(entry 12 2026-01-11T00:00:00Z main "$REPO_ID" "$REPO_ID" 112 false)" \
+                  '{total_count: 12, artifacts: [$a, $b, $c]}'
             jq -n --argjson a "$(entry 10 2026-01-10T00:00:00Z main "$REPO_ID" "$REPO_ID" 110 false)" \
                   --argjson b "$(entry 11 2026-01-09T12:00:00Z main "$REPO_ID" "$REPO_ID" 111 false)" \
                   --argjson c "$(entry 4 2026-01-09T06:00:00Z main "$REPO_ID" "$REPO_ID" 104 false)" \
@@ -402,15 +425,21 @@ jobs:
                   --argjson c "$(entry 3 2026-01-03T00:00:00Z main "$REPO_ID" "$REPO_ID" 103 false)" \
                   '{total_count: 9, artifacts: [$a, $b, $c]}'
           } > "$stub/listing-all.json"
-          # The runs behind them: event and workflow file.
+          # The runs behind them: event, workflow file, reusable workflows
+          # called; and where their commits are relative to main.
           this=.github/workflows/test-findings.yml
-          jq -n --arg run "$run" --arg this "$this" '{
-            ($run): {event: "pull_request", path: $this},
-            "110": {event: "push", path: ".github/workflows/nightly.yml"},
-            "111": {event: "workflow_run", path: $this},
-            "104": {event: "pull_request_target", path: $this},
-            "105": {event: "schedule", path: $this},
-            "103": {event: "push", path: $this}}' > "$stub/runs.json"
+          jq -n --arg run "$run" --arg this "$this" '
+            [{path: "Avarko/gh-security-toolkit/.github/workflows/scan.yml@0123"}] as $scan | {
+            ($run): {event: "pull_request", path: $this, referenced_workflows: $scan},
+            "114": {event: "push", path: $this, referenced_workflows: $scan},
+            "113": {event: "push", path: $this, referenced_workflows: $scan},
+            "112": {event: "push", path: $this, referenced_workflows: [{path: "Avarko/gh-security-toolkit/.github/workflows/secret-scan.yml@0123"}]},
+            "110": {event: "push", path: ".github/workflows/nightly.yml", referenced_workflows: $scan},
+            "111": {event: "workflow_run", path: $this, referenced_workflows: $scan},
+            "104": {event: "pull_request_target", path: $this, referenced_workflows: $scan},
+            "105": {event: "schedule", path: $this, referenced_workflows: $scan},
+            "103": {event: "push", path: $this, referenced_workflows: $scan}}' > "$stub/runs.json"
+          jq -n --arg a "$(sha 13)" --arg b "$(sha 14)" '{($a): "ahead", ($b): 404}' > "$stub/compare.json"
           jq -c 'del(.artifacts[] | select(.id == 3 or .id == 5))' "$stub/listing-all.json" > "$stub/listing-decoys.json"
           cp "$stub/listing-all.json" "$stub/listing.json"
           cat > "$stub/bin/gh" <<'GH'
@@ -426,6 +455,11 @@ jobs:
             "api repos/$GITHUB_REPOSITORY/actions/runs/"*)
               id="${2#"repos/$GITHUB_REPOSITORY/actions/runs/"}"
               jq -e --arg id "$id" '.[$id] // error("no run \($id)")' "$stub/runs.json" ;;
+            "api repos/$GITHUB_REPOSITORY/compare/main..."*"?per_page=1 --jq .status")
+              sha="${2#"repos/$GITHUB_REPOSITORY/compare/main..."}"; sha=${sha%%\?*}
+              status=$(jq -r --arg s "$sha" '.[$s] // "behind"' "$stub/compare.json")
+              [ "$status" != 404 ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+              echo "$status" ;;
             *) echo "stub gh: unexpected call: $*" >&2; exit 2 ;;
           esac
           GH
@@ -438,6 +472,7 @@ jobs:
         env:
           INPUT_CHANNEL: ci
           INPUT_BASELINE_BRANCH: main
+          TOOLKIT_REPOSITORY: Avarko/gh-security-toolkit
           REPOSITORY_ID: ${{ github.repository_id }}
         run: lib/findings/fetch-baseline.sh "$RUNNER_TEMP/baseline-1"
 
@@ -469,6 +504,7 @@ jobs:
         env:
           INPUT_CHANNEL: ci
           INPUT_BASELINE_BRANCH: main
+          TOOLKIT_REPOSITORY: Avarko/gh-security-toolkit
           INPUT_BASELINE_WORKFLOW: .github/workflows/nightly.yml
           REPOSITORY_ID: ${{ github.repository_id }}
         run: |
@@ -482,6 +518,7 @@ jobs:
         env:
           INPUT_CHANNEL: ci
           INPUT_BASELINE_BRANCH: main
+          TOOLKIT_REPOSITORY: Avarko/gh-security-toolkit
           INPUT_BASELINE_WORKFLOW: ../x.yml
           REPOSITORY_ID: ${{ github.repository_id }}
         run: |
@@ -497,6 +534,7 @@ jobs:
         env:
           INPUT_CHANNEL: ci
           INPUT_BASELINE_BRANCH: main
+          TOOLKIT_REPOSITORY: Avarko/gh-security-toolkit
           REPOSITORY_ID: ${{ github.repository_id }}
         run: lib/findings/fetch-baseline.sh "$RUNNER_TEMP/baseline-2"
 
@@ -514,6 +552,7 @@ jobs:
         env:
           INPUT_CHANNEL: ci
           INPUT_BASELINE_BRANCH: main
+          TOOLKIT_REPOSITORY: Avarko/gh-security-toolkit
           REPOSITORY_ID: ${{ github.repository_id }}
         run: lib/findings/fetch-baseline.sh "$RUNNER_TEMP/baseline-3"
 

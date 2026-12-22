@@ -175,24 +175,29 @@ jobs:
       # started by push, schedule or workflow_dispatch: a run on another
       # branch, a fork's pull request, or a pull_request_target or
       # workflow_run run can upload an artifact of the same name, and what
-      # is restored here is deployed. The listing does not carry the event,
-      # so the newest candidates' runs are looked up, at most 20. Any
-      # workflow file counts: every workflow that publishes to the site
-      # (security-scan.yml and test-reports.yml callers) shares this one
-      # history. This run's own copy counts: a second publish in one run
-      # (both workflows, or a matrix) must build on the first.
+      # is restored here is deployed. The run must have called this
+      # toolkit's security-scan.yml or test-reports.yml (any calling
+      # workflow file: every publisher shares this one history), and its
+      # commit must be on the default branch: a tag named like the branch
+      # reports the tag's name as head_branch. The listing carries none of
+      # this, so the newest candidates' runs are looked up, at most 20.
+      # This run's own copy counts: a second publish in one run (both
+      # workflows, or a matrix) must build on the first.
       - name: Find the newest site data
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.event.repository.default_branch }}
           REPOSITORY_ID: ${{ github.repository_id }}
+          TOOLKIT_REPOSITORY: ${{ job.workflow_repository }}
         run: |
           set -euo pipefail
           if [ -z "$BRANCH" ]; then
             BRANCH=$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.default_branch')
           fi
           [[ $REPOSITORY_ID =~ ^[0-9]+$ ]] || { echo "::error::github.repository_id is empty"; exit 1; }
+          [[ $TOOLKIT_REPOSITORY =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::job.workflow_repository is empty"; exit 1; }
+          publishers=$(printf '%s/.github/workflows/' "$TOOLKIT_REPOSITORY" | tr '[:upper:]' '[:lower:]')
           name=__gh_security_toolkit__github_pages_site_data
           rows=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?name=${name}&per_page=100" |
             jq -rs --arg name "$name" --arg branch "$BRANCH" \
@@ -202,16 +207,36 @@ jobs:
                    and .workflow_run.head_branch == $branch
                    and .workflow_run.repository_id == $repo
                    and .workflow_run.head_repository_id == $repo)]
-              | sort_by(.created_at) | reverse | .[:20] | .[] | "\(.id) \(.workflow_run.id)"')
+              | sort_by(.created_at) | reverse | .[:20] | .[] | "\(.id) \(.workflow_run.id) \(.workflow_run.head_sha)"')
           skipped=0
-          while read -r id run; do
+          while read -r id run sha; do
             [ -n "$id" ] || continue
-            [[ $id =~ ^[0-9]+$ && $run =~ ^[0-9]+$ ]] || { echo "::error::unexpected artifact '$id' of run '$run'"; exit 1; }
+            [[ $id =~ ^[0-9]+$ && $run =~ ^[0-9]+$ && $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::unexpected artifact '$id' of run '$run' at '$sha'"; exit 1; }
             if [ "$run" != "$GITHUB_RUN_ID" ]; then
-              event=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run}" --jq '.event')
+              info=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run}" | jq -r --arg p "$publishers" '
+                "\(.event // "") \(any(.referenced_workflows[]?; (.path // "" | sub("@.*$"; "") | ascii_downcase) as $w
+                  | $w == $p + "security-scan.yml" or $w == $p + "test-reports.yml"))"')
+              read -r event publishes <<<"$info"
               case "$event" in
                 push | schedule | workflow_dispatch) ;;
                 *) echo "Skipped site data $id: run $run was started by '$event'"; skipped=$((skipped + 1)); continue ;;
+              esac
+              if [ "$publishes" != true ]; then
+                echo "Skipped site data $id: run $run did not call $TOOLKIT_REPOSITORY's security-scan.yml or test-reports.yml"
+                skipped=$((skipped + 1)); continue
+              fi
+              # identical or behind: the branch's tip or in its history; 404:
+              # not a commit of this repository's history.
+              if cmp=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${BRANCH}...${sha}?per_page=1" --jq '.status' 2>&1); then
+                :
+              elif grep -q 'HTTP 404' <<<"$cmp"; then
+                cmp=missing
+              else
+                echo "::error::could not compare $sha with $BRANCH: $cmp"; exit 1
+              fi
+              case "$cmp" in
+                identical | behind) ;;
+                *) echo "Skipped site data $id: run $run's commit is not on $BRANCH ($cmp)"; skipped=$((skipped + 1)); continue ;;
               esac
             fi
             { echo "found=true"; echo "id=$id"; echo "run=$run"; } >> "$GITHUB_OUTPUT"
@@ -220,7 +245,7 @@ jobs:
           if [ "$skipped" -gt 0 ]; then
             # Not a fresh start: that would deploy over the history and the
             # cleanup job would delete it.
-            echo "::error::the newest site data artifacts ($skipped) come from runs that are not push, schedule or workflow_dispatch runs. Look at those runs; delete the artifacts named $name that they uploaded to go on."
+            echo "::error::the newest site data artifacts ($skipped) come from runs this history does not trust (see above: not a push, schedule or workflow_dispatch run calling the toolkit's publishing workflows on $BRANCH). Look at those runs; delete the artifacts named $name that they uploaded to go on."
             exit 1
           else
             echo "No previous site data: this run starts the history"
