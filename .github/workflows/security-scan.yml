@@ -55,6 +55,17 @@ on:
         type: string
         required: false
         default: ""
+      pr-config-from-base:
+        description: >
+          On pull_request runs, scan with the base commit's scanner
+          configuration (trivy.yaml, .trivyignore, .semgrep.yaml,
+          .semgrepignore, .trufflehogignore,
+          .gh-security-toolkit/config.yaml), so a pull request cannot
+          switch off the checks it is judged by. Its changes to them are
+          reported either way. 'false': use the pull request's.
+        type: boolean
+        required: false
+        default: true
       fs-artifact:
         description: >
           Name of an artifact of this run holding the files to scan (build
@@ -239,6 +250,7 @@ jobs:
         with:
           path: src
           persist-credentials: false
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 1 }}
 
       - name: Check out this toolkit at the pinned commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -274,6 +286,20 @@ jobs:
           docker load -i "${tars[0]}"
           docker image inspect "$IMAGE_REF" >/dev/null || { echo "::error::the tar does not contain $IMAGE_REF"; exit 1; }
 
+      # On a pull_request run the checkout is the merge commit; with its
+      # parents the base's scanner configuration can be put back before
+      # anything reads it (lib/scan/pr-config.sh).
+      - name: Scanner configuration of the base commit
+        if: github.event_name == 'pull_request'
+        env:
+          TOOLKIT: ${{ github.workspace }}/_toolkit
+          INPUT_REPO: src
+          INPUT_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          INPUT_FROM_BASE: ${{ inputs.pr-config-from-base }}
+          INPUT_ARTIFACT: ${{ inputs.fs-artifact != '' }}
+          INPUT_OUTPUT: ${{ runner.temp }}/pr-config.json
+        run: '"$TOOLKIT/lib/scan/pr-config.sh"'
+
       - name: Read .gh-security-toolkit/config.yaml
         id: config
         working-directory: src
@@ -296,6 +322,7 @@ jobs:
           INPUT_FAIL_ON_ERROR: "true"
           INPUT_TARGET_COMMIT: ${{ github.sha }}
           INPUT_TARGET_REMOTE: ${{ github.server_url }}/${{ github.repository }}
+          INPUT_PR_CONFIG: ${{ runner.temp }}/pr-config.json
         run: |
           set -euo pipefail
           # The scan reads trivy.yaml or .trivy.yaml in the scanned

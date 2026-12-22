@@ -222,6 +222,7 @@ jobs:
         env:
           OUT: ${{ runner.temp }}/out
           SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -euo pipefail
           MANIFEST="$OUT/manifest.json"
@@ -261,6 +262,11 @@ jobs:
           check "$OUT/trivy-image.json" '.SchemaVersion == 2 and .ArtifactName == "fixture-image:test"' "image scan reported on the image"
           check "$OUT/semgrep.json" '(.paths.scanned | length) > 0' "semgrep scanned files"
           check "$MANIFEST" '.target.config_files == []' "no project config reported for the fixture"
+          if [ "$EVENT" = pull_request ]; then
+            check "$MANIFEST" '.target.pull_request_config.from_base == false and (.target.pull_request_config.note | test("no git history"))' "files from an artifact: base configuration not compared, and said so"
+          else
+            check "$MANIFEST" '.target.pull_request_config == null' "no pull request configuration outside a pull request"
+          fi
           check "$OUT/findings.json" '[.findings[]? | .id] | index("CVE-2021-23337")' "findings.json carries the CVE"
           exit "$failed"
 

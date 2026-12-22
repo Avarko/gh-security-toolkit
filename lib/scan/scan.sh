@@ -22,6 +22,9 @@
 #   INPUT_SEMGREP_CONFIGS                        - optional: Semgrep rulesets,
 #                                                  space-separated, instead of
 #                                                  Makefile.scanners' default
+#   INPUT_PR_CONFIG                              - optional: the JSON
+#                                                  lib/scan/pr-config.sh wrote
+#                                                  on a pull_request run
 #   RUNNER_TEMP, GITHUB_*                         - from the runner
 
 set -euo pipefail
@@ -191,13 +194,25 @@ db_version() {
 	printf '%s\n' "$db_status" | sed -n -E "s/^[[:space:]]*$1:[[:space:]]+([0-9]{8}).*/\\1/p" | head -n 1
 }
 
+pr_config=null
+if [ -n "${INPUT_PR_CONFIG:-}" ] && [ -s "$INPUT_PR_CONFIG" ]; then
+	pr_config=$(jq -c 'select(type == "object")' "$INPUT_PR_CONFIG") || die "cannot read $INPUT_PR_CONFIG"
+	[ -n "$pr_config" ] || die "$INPUT_PR_CONFIG is not a JSON object"
+fi
+
 # safe.directory: a checkout made by another user, as in a container job,
 # would otherwise come back with no commit at all.
 g() { git -c safe.directory="$scan_dir" -C "$scan_dir" "$@" 2>/dev/null; }
 commit="" describe="" remote=""
 if g rev-parse --git-dir >/dev/null; then
 	commit=$(g rev-parse HEAD || true)
-	describe=$(g describe --tags --always --dirty || true)
+	# pr-config.sh put the base's configuration back in the worktree, which
+	# would read as a dirty checkout; the commit scanned is still HEAD.
+	if [ "$pr_config" != null ] && [ "$(jq -r .from_base <<<"$pr_config")" = true ]; then
+		describe=$(g describe --tags --always || true)
+	else
+		describe=$(g describe --tags --always --dirty || true)
+	fi
 	# Credentials a checkout may have embedded in the URL stay out of it.
 	remote=$(g remote get-url origin | sed -E 's#//[^/@]*@#//#' || true)
 fi
@@ -249,6 +264,7 @@ jq -n \
 	--arg describe "$describe" \
 	--arg remote "$remote" \
 	--argjson config_files "$config_files" \
+	--argjson pull_request "$pr_config" \
 	--argjson image_target "$image_target" \
 	--arg repository "${GITHUB_REPOSITORY:-}" \
 	--arg run_url "$run_url" \
@@ -270,6 +286,7 @@ jq -n \
 			path: $path,
 			git: {remote: ($remote | opt), commit: ($commit | opt), describe: ($describe | opt)},
 			config_files: $config_files,
+			pull_request_config: $pull_request,
 			image: $image_target
 		},
 		run: {repository: ($repository | opt), url: ($run_url | opt), started_at: $started_at, finished_at: $finished_at},
