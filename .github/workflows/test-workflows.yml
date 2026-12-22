@@ -263,7 +263,7 @@ jobs:
           check "$OUT/semgrep.json" '(.paths.scanned | length) > 0' "semgrep scanned files"
           check "$MANIFEST" '.target.config_files == []' "no project config reported for the fixture"
           if [ "$EVENT" = pull_request ]; then
-            check "$MANIFEST" '.target.pull_request_config.from_base == false and (.target.pull_request_config.note | test("no git history"))' "files from an artifact: base configuration not compared, and said so"
+            check "$MANIFEST" '.target.pull_request_config.from_base == false and (.target.pull_request_config.note | test("from an artifact"))' "files from an artifact: base configuration not compared, and said so"
           else
             check "$MANIFEST" '.target.pull_request_config == null' "no pull request configuration outside a pull request"
           fi

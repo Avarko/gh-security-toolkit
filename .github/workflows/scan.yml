@@ -76,7 +76,7 @@ on:
       pr-config-from-base:
         description: >
           On pull_request runs, scan with the base commit's scanner
-          configuration (trivy.yaml, .trivyignore, .semgrep.yaml,
+          configuration (trivy.yaml, trivy-secret.yaml, .trivyignore, .semgrep.yaml,
           .semgrepignore, .trufflehogignore), so a pull request cannot
           switch off the checks it is judged by. Its changes to them are
           reported either way. 'false': use the pull request's.
@@ -268,7 +268,7 @@ jobs:
           INPUT_REPO: src
           INPUT_PR_HEAD: ${{ github.event.pull_request.head.sha }}
           INPUT_FROM_BASE: ${{ inputs.pr-config-from-base }}
-          INPUT_ARTIFACT: ${{ inputs.fs-artifact != '' }}
+          INPUT_REPO_IS_ARTIFACT: ${{ inputs.fs-artifact != '' }}
           INPUT_OUTPUT: ${{ runner.temp }}/pr-config.json
         run: '"$TOOLKIT/lib/scan/pr-config.sh"'
 

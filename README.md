@@ -725,7 +725,8 @@ A finding can be reproduced with `scanx scan` on the same commit.
 
 #### Pull requests and scanner configuration
 
-The scans honour the project's own files: `trivy.yaml`, `.trivyignore`,
+The scans honour the project's own files: `trivy.yaml`, `trivy-secret.yaml`
+(Trivy's default secret config, which can disable rules), `.trivyignore`,
 `.semgrep.yaml` (which replaces the default rulesets), `.semgrepignore`,
 `.trufflehogignore`, and in `security-scan.yml`
 `.gh-security-toolkit/config.yaml` and the Trivy config it names. Read from a
@@ -745,7 +746,9 @@ What this does not cover:
   compared, and the manifest says so.
 - Files a configuration names, such as the rule directories in a
   `.semgrep.yaml` or a `trivy.yaml`'s `ignorefile`, and inline suppressions
-  (`nosemgrep`, `trivy:ignore`) come from the pull request.
+  (`nosemgrep`, `trivy:ignore`) come from the pull request. A configuration
+  that is a symlink in the base is followed to its target; a link inside the
+  target's own contents is not.
 - A `pull_request` run uses the pull request's copy of your workflow, which
   can drop the scan or `fail-on` altogether. This keeps the configuration
   change visible and the files from switching checks off quietly; enforcing a
