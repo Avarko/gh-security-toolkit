@@ -8,8 +8,8 @@
 #             directory (delete) afterwards: type, mode, sha256 of files
 #   stdout    standard output, the case's directory written as @CASE@
 #   status    exit status
-#   files/    a readable copy of each JSON file the tool wrote (compared
-#             through the manifest; shown as a diff when it differs)
+#   files/    a readable copy of each JSON file up to 64 KiB the tool wrote
+#             (compared through the manifest; shown as a diff when it differs)
 #
 # The expected output is what the Java versions these replaced
 # (scripts/github_pages_builder.java and scripts/delete_scan.java with
@@ -89,6 +89,9 @@ check() { # <kind> <name> <tree> <work>
         cp "$w/actual-stdout" "$expected/stdout"
         echo "$status" > "$expected/status"
         while IFS= read -r f; do
+            # The manifest's sha256 is what is compared; a readable copy
+            # of a large file (the retention cases' histories) adds nothing.
+            [ "$(stat -c %s "$tree/$f")" -le 65536 ] || continue
             mkdir -p "$expected/files/$(dirname "$f")"
             cp "$tree/$f" "$expected/files/$f"
         done < <(written_json "$tree")
