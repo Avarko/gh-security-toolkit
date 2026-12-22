@@ -83,6 +83,13 @@ runner's own Node), one
 deletes the copies it replaced (`actions: write`). The next publishing run
 deploys the result.
 
+The channel must follow the same rule as `security-scan.yml`'s `channel`
+and every timestamp must be `YYYYMMDD-HHMMSS`; `delete-scan.mjs` also skips
+any channel or timestamp from the history that is not a plain name, so
+nothing outside a run's directory under `data/runs/` is deleted. (The Java
+version it replaced did not check: a history entry with a `../` timestamp,
+or an empty one, deleted outside the run's directory or the whole channel.)
+
 ## Developer notes
 
 The builder (`lib/pages/site-builder.ts`: TypeScript that Node 26 runs by

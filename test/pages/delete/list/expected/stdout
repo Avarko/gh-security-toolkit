@@ -3,8 +3,7 @@
    Timestamps:  20251123-143022 , 20251122-105346,20251122-105346,,20990101-000000,,
    Mode: list
 
-📋 Scans to delete: 4
-   - 
+📋 Scans to delete: 3
    - 20251123-143022
    - 20251122-105346
    - 20990101-000000
@@ -14,11 +13,10 @@
 ✅ Updated scan-history.json
    Before: 5 scans
    After: 3 scans
-   ✅ Deleted directory: data/runs/push-to-main
-   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20251123-143022
-   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20251122-105346
+   ✅ Deleted directory: data/runs/push-to-main/20251123-143022
+   ✅ Deleted directory: data/runs/push-to-main/20251122-105346
    ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20990101-000000
 
 ✅ Deletion complete!
    Removed from history: 2
-   Deleted directories: 1
+   Deleted directories: 2
