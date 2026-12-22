@@ -455,8 +455,8 @@ jobs:
             "api repos/$GITHUB_REPOSITORY/actions/runs/"*)
               id="${2#"repos/$GITHUB_REPOSITORY/actions/runs/"}"
               jq -e --arg id "$id" '.[$id] // error("no run \($id)")' "$stub/runs.json" ;;
-            "api repos/$GITHUB_REPOSITORY/compare/main..."*"?per_page=1 --jq .status")
-              sha="${2#"repos/$GITHUB_REPOSITORY/compare/main..."}"; sha=${sha%%\?*}
+            "api repos/$GITHUB_REPOSITORY/compare/heads/main..."*"?per_page=1 --jq .status")
+              sha="${2#"repos/$GITHUB_REPOSITORY/compare/heads/main..."}"; sha=${sha%%\?*}
               status=$(jq -r --arg s "$sha" '.[$s] // "behind"' "$stub/compare.json")
               [ "$status" != 404 ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
               echo "$status" ;;
