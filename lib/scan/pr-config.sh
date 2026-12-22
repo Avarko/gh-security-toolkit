@@ -110,17 +110,24 @@ fi
 # can point anywhere. Rather than follow them, a pull request run refuses.
 covered=("${watched[@]}")
 links=()
+head_links=" "
 for rev in "$base" HEAD; do
 	while IFS= read -r -d '' entry; do
 		p=${entry#*$'\t'}
-		[ "${entry%% *}" != 120000 ] || links+=("$p")
+		if [ "${entry%% *}" = 120000 ]; then
+			links+=("$p")
+			[ "$rev" != HEAD ] || head_links="$head_links$p "
+		fi
 		case "$names" in *" ${p##*/} "*) covered+=("$p") ;; esac
 	done < <(g ls-tree -r -z "$rev")
 done
-refused=()
+refused=() base_only=()
 for l in "${links[@]}"; do
 	for c in "${covered[@]}"; do
-		if [ "$c" = "$l" ] || [ "${c#"$l"/}" != "$c" ]; then refused+=("$l"); break; fi
+		if [ "$c" = "$l" ] || [ "${c#"$l"/}" != "$c" ]; then
+			case "$head_links" in *" $l "*) refused+=("$l") ;; *) base_only+=("$l") ;; esac
+			break
+		fi
 	done
 done
 
@@ -134,12 +141,17 @@ done < <(g diff --no-renames --name-only -z "$base" HEAD --)
 
 changed_json=$(printf '%s\0' "${changed[@]}" | jq -R -s -c 'split("\u0000") | map(select(. != ""))')
 
-if [ "${#refused[@]}" -gt 0 ]; then
-	r=$(printf '%s\n' "${refused[@]}" | sort -u | paste -sd, - | sed 's/,/, /g')
+joined() { printf '%s\n' "$@" | sort -u | paste -sd, - | sed 's/,/, /g'; }
+if [ "${#refused[@]}" -gt 0 ] || [ "${#base_only[@]}" -gt 0 ]; then
+	msg=""
+	[ "${#refused[@]}" -eq 0 ] \
+		|| msg="Scanner configuration reached through a symlink in this pull request: $(joined "${refused[@]}"); replace the link with the file."
+	[ "${#base_only[@]}" -eq 0 ] \
+		|| msg="${msg:+$msg }The base commit has a symlink where this pull request has a file or directory: $(joined "${base_only[@]}"); runs pass once it is merged."
 	if [ "$from_base" = true ]; then
-		die "Scanner configuration reached through a symlink: $r. A pull request run cannot compare it with the base; replace the link with the file, or set pr-config-from-base: false."
+		die "$msg A pull request run cannot compare configuration behind a symlink with the base (pr-config-from-base: false only reports)."
 	fi
-	echo "::warning::Scanner configuration reached through a symlink: $r. Not compared; pr-config-from-base is false." >&2
+	echo "::warning::$msg Not compared; pr-config-from-base is false." >&2
 fi
 
 artifact_note=""
