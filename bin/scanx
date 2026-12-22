@@ -415,7 +415,7 @@ no_release() {
 		echo "   scanx: no release includes $(short HEAD) ($1), not updated" >&2
 		update_failed=1
 		echo "   To follow releases: git -C '$SCANX_HOME' switch main && scanx update" >&2
-		echo "   To run this commit: check out a branch that tracks one, with SCANX_FOLLOW=branch" >&2
+		echo "   To run this commit instead: work on a branch with an upstream, and set SCANX_FOLLOW=branch" >&2
 		return 0
 	fi
 	echo "   scanx: $(short HEAD) is no longer on $remote/main ($1; main was rewritten), not updated." >&2
