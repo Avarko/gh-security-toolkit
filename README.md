@@ -890,9 +890,8 @@ allow:
   - tuf-repo-cdn.sigstore.dev             # cosign's trust root, for the database signatures
   - semgrep.dev                           # registry rulesets (p/...); not needed with local configs only
   # publish: pages only: the dashboard and site build
-  - release-assets.githubusercontent.com  # Node and JBang downloads
-  - registry.npmjs.org
-  - repo1.maven.org                       # the site builder's dependencies
+  - release-assets.githubusercontent.com  # the Node download (setup-node)
+  - registry.npmjs.org                    # the dashboard's npm packages
   # notify, with a Slack webhook or bot token
   - hooks.slack.com
   - slack.com
@@ -1042,17 +1041,17 @@ gh-security-toolkit/
 │  ├─ trufflehog/               # secret scan and its summary
 │  ├─ slack/                    # Slack message from findings.json
 │  ├─ security-scan/            # client config, scan context, reports for the dashboard
-│  ├─ pages/                    # site build, history restore and archive
+│  ├─ pages/                    # site builder (Node), scan deletion, history restore and archive
 │  └─ test-reports/             # test report preparation
 │
 ├─ image.ref                    # The scanner image a release runs, by digest
 ├─ bin/scanx, libexec/          # Local scan command
 ├─ Makefile.scanners            # The scans, shared by scanx and CI
 ├─ cli/                         # Scanner image definition (apko, Semgrep lock)
-├─ scripts/                     # JBang site builder, self-checks
+├─ scripts/                     # self-checks
 ├─ dashboard/                   # React + Vite SPA for the Pages UI
 ├─ docs/                        # Pages, secret scan and Slack details
-└─ src/main/java/fi/evolver/secops/githubPages/  # Site builder model classes
+└─ test/pages/                  # site builder and scan deletion against recorded output
 ```
 
 ---
@@ -1342,22 +1341,23 @@ channel: nightly-production  # Same history!
 
 ## Local development of gh-security-toolkit
 
-### Run JBang scripts
+### Run the site builder
 
 ```bash
-# GitHub Pages builder
-jbang scripts/github_pages_builder.java \
-  scan-output/ \
-  ./ \
-  2025-11-09-120000Z \
-  my-channel
+# A pages root from scan results and scan-context.json (Node >= 26.15.1)
+mkdir -p pages-root && cd pages-root
+../lib/pages/create-config.sh ../scan-output ../builder-config.json "" ../dashboard/dist
+node ../lib/pages/site-builder.ts ../builder-config.json
+
+# Its tests: the builder and delete-scan.mjs against the recorded output
+test/pages/run.sh && node test/pages/unit.mjs
 ```
 
 ### Dashboard architecture
 
 The GitHub Pages UI is built with **React + Vite** as a single-page application:
 
-- **Data Processing** (Java): `GitHubPagesBuilder.java` generates JSON files in `data/` directory
+- **Data Processing** (Node): `lib/pages/site-builder.ts` generates JSON files in `data/` directory
 - **UI Rendering** (React): Dashboard reads `/data/*.json` files client-side using `fetch()`
 - **Deployment**: Dashboard build artifact merged with data during GitHub Pages publishing
 - **Routing**: `react-router-dom` for client-side navigation
