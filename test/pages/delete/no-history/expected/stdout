@@ -1,0 +1,14 @@
+🗑️  Delete Scan Operation
+   Channel: push-to-main
+   Timestamps: 20251123-143022
+   Mode: single
+
+📋 Scans to delete: 1
+   - 20251123-143022
+
+⚠️  scan-history.json not found, skipping history update
+   ✅ Deleted directory: data/runs/push-to-main/20251123-143022
+
+✅ Deletion complete!
+   Removed from history: 0
+   Deleted directories: 1

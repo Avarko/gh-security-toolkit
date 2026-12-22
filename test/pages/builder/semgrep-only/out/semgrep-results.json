@@ -1,0 +1,65 @@
+{
+  "version": "1.185.0",
+  "results": [
+    {
+      "check_id": "javascript.lang.security.audit.xss",
+      "path": "src/app.js",
+      "start": {
+        "line": 42,
+        "col": 5
+      },
+      "extra": {
+        "severity": "ERROR",
+        "message": "Potential XSS: <b>&amp;"
+      }
+    },
+    {
+      "check_id": "javascript.express.security.audit.no-rate-limit",
+      "path": "src/server.js",
+      "start": {
+        "line": 15,
+        "col": 1
+      },
+      "extra": {
+        "severity": "WARNING",
+        "message": "No rate limiting detected"
+      }
+    },
+    {
+      "check_id": "generic.secrets.gitleaks",
+      "path": "config.yml",
+      "start": {
+        "line": 3,
+        "col": 1
+      },
+      "extra": {
+        "severity": "warning",
+        "message": "lower-case severity"
+      }
+    },
+    {
+      "check_id": "python.lang.info",
+      "path": "a.py",
+      "extra": {
+        "severity": "INFO"
+      }
+    },
+    {
+      "check_id": "python.lang.inventory",
+      "path": "b.py",
+      "extra": {
+        "severity": "INVENTORY"
+      }
+    },
+    {
+      "check_id": "no.extra",
+      "path": "c.py"
+    }
+  ],
+  "errors": [],
+  "paths": {
+    "scanned": [
+      "src/app.js"
+    ]
+  }
+}

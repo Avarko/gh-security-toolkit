@@ -1,0 +1,42 @@
+{
+  "version": 0,
+  "reports": [
+    {
+      "channel": "nightly",
+      "timestamp": "20261221-020000",
+      "metadata": {
+        "branch": "main",
+        "commit": "abc",
+        "repository": "o/r"
+      },
+      "hasJacoco": true,
+      "hasSurefire": true,
+      "dataPath": "data/runs/nightly/20261221-020000"
+    },
+    {
+      "channel": "selftest",
+      "timestamp": "20261222-080948",
+      "hasJacoco": false,
+      "hasSurefire": false
+    },
+    {
+      "channel": "a//b/",
+      "timestamp": "20261222-080948",
+      "metadata": {
+        "branch": "main",
+        "commit": "d708e078f422d0f323fde48374cb1ed02c162944",
+        "repository": "Avarko/gh-security-toolkit"
+      },
+      "hasJacoco": true,
+      "hasSurefire": true,
+      "dataPath": "data/runs/a//b//20261222-080948"
+    },
+    {
+      "channel": "selftest",
+      "timestamp": "20261223-000000",
+      "hasJacoco": false,
+      "hasSurefire": false,
+      "dataPath": "x\u003cy\u003e\u0026z"
+    }
+  ]
+}

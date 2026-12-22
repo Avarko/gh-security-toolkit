@@ -1,0 +1,1 @@
+{"version": 2, "scans": [{"channel": "nightly", "timestamp": "20251101-000000", "trivyFsResults": {"totalVulnerabilities": {"HIGH": 1, "HIGH": 2}}}]}

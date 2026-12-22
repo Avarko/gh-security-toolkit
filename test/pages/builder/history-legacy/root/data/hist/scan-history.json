@@ -1,0 +1,10 @@
+{"version": 1, "scans": [
+  {"channel": "nightly", "timestamp": "20251101-000000", "stats": {"trivyFs": {"critical": 1}}, "metadata": {"branch": "main", "commit": "abc", "repository": "o/r", "x": 1}},
+  {"channel": "nightly", "timestamp": "20251102-000000", "trivyFsResults": {"totalVulnerabilities": {"CRITICAL": "3", "HIGH": 1.0, "MEDIUM": 1e1, "LOW": null}}, "trivyImageResults": {}, "semgrepResults": {"totalWarnings": " 4 "}},
+  {"channel": "selftest", "timestamp": "20261222-081211", "semgrepResults": {"totalErrors": 99}},
+  {"channel": null, "timestamp": "20251103-000000"},
+  null,
+  {"timestamp": "20251104-000000"},
+  {"channel": "z", "timestamp": "20261222-081211"},
+  {"channel": "a", "timestamp": "20261222-081211", "metadata": {"branch": "<b>"}, "trivyFsResults": {"totalVulnerabilities": null}}
+]}

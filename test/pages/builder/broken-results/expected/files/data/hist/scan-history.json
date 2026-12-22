@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "scans": [
+    {
+      "channel": "selftest",
+      "timestamp": "20261222-081211",
+      "metadata": {
+        "branch": "main",
+        "commit": "d708e078f422d0f323fde48374cb1ed02c162944",
+        "repository": "Avarko/gh-security-toolkit"
+      }
+    }
+  ]
+}

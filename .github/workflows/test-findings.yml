@@ -1,6 +1,8 @@
 # Runs the scripts behind secret-scan.yml and scan.yml's findings
-# (lib/trufflehog, lib/findings, lib/slack), and the restore of the Pages
-# site data (lib/pages/restore-history.sh), against fixtures with known
+# (lib/trufflehog, lib/findings, lib/slack), the restore of the Pages site
+# data (lib/pages/restore-history.sh), and the Pages site builder and scan
+# deleter (lib/pages/site-builder.ts, delete-scan.mjs, against the Java
+# versions' recorded output in test/pages), against fixtures with known
 # content, and checks for specific results -- a scanner that read nothing
 # looks exactly like one that found nothing. test-workflows.yml calls the
 # workflows themselves.
@@ -18,6 +20,10 @@ on:
       - lib/slack/**
       - lib/scan/pr-config.sh
       - lib/pages/restore-history.sh
+      - lib/pages/site-builder.ts
+      - lib/pages/delete-scan.mjs
+      - lib/pages/gson-compat.mjs
+      - test/pages/**
       - image.ref
       - .github/workflows/test-findings.yml
   push:
@@ -28,6 +34,10 @@ on:
       - lib/slack/**
       - lib/scan/pr-config.sh
       - lib/pages/restore-history.sh
+      - lib/pages/site-builder.ts
+      - lib/pages/delete-scan.mjs
+      - lib/pages/gson-compat.mjs
+      - test/pages/**
       - image.ref
       - .github/workflows/test-findings.yml
   workflow_dispatch:
@@ -358,6 +368,39 @@ jobs:
           (cd "$t/src-none" && tar -czf "$t/in-none/scan-history.tar.gz" data)
           lib/pages/restore-history.sh "$t/in-none" "$t/out-none"
           [ -z "$(find "$t/out-none/data" -type f)" ] || { echo "::error::restored files from it"; find "$t/out-none"; exit 1; }
+
+  site-builder:
+    name: lib/pages/site-builder.ts, delete-scan.mjs
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # manage-artifacts.yml runs delete-scan.mjs on the runner's own Node,
+      # so it is tested on that one, before setup-node replaces it.
+      - name: delete-scan.mjs on the runner's Node
+        run: |
+          set -euo pipefail
+          node --version
+          test/pages/run.sh delete
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: '>=26.15.1'
+
+      # The JSON reader and writer, Java's double formatting and the
+      # timestamp parsing, case by case, as the Java builder (Gson 2.10.1,
+      # JDK 17) answered them.
+      - name: Gson and JDK behaviour
+        run: node test/pages/unit.mjs
+
+      # Whole runs: every file the builder or the deleter leaves, its mode,
+      # standard output and exit status.
+      - name: Builder and deleter runs
+        run: test/pages/run.sh
 
   findings-artifact:
     name: lib/findings/fetch-baseline.sh

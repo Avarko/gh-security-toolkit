@@ -1,0 +1,10 @@
+📦 Processing scan data for: <!>
+   Compact timestamp: 
+   Channel: selftest
+📁 Data root: /data/ (single-tenant mode)
+   ✅ Copied coverage/
+   ✅ Copied tests/
+   ✅ Wrote scan-run.json
+   ✅ Updated test-report-history.json at @CASE@/root/data/hist/test-report-history.json (1 entries)
+✅ Data processing complete!
+   Run data: @CASE@/root/data/runs/selftest

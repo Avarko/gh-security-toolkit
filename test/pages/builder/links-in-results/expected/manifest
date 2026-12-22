@@ -1,0 +1,12 @@
+d 755 ./data
+d 755 ./data/hist
+f 644 e163941280b7955d881a6811beda92195fc9e079629deda12d5fd22d4c4d60bc ./data/hist/test-report-history.json
+d 755 ./data/runs
+d 755 ./data/runs/selftest
+d 755 ./data/runs/selftest/20261222-081211
+f 750 5b70ccdcefc59ae04e93f09d3515dfbe9a4ac5bde6b5ff398982fc00deccf364 ./data/runs/selftest/20261222-081211/DEPENDABOT_SUMMARY.md
+d 755 ./data/runs/selftest/20261222-081211/coverage
+f 644 81e6c7527fb270fb5a48338edc6f6e8eaaf9549713f9ad65db8a98c29249f846 ./data/runs/selftest/20261222-081211/scan-run.json
+d 755 ./data/runs/selftest/20261222-081211/tests
+f 644 6b22ce78b57760bf8cf261517a8bd76cf9ef7eee018ca4588bfe089cfa6f19ba ./data/runs/selftest/20261222-081211/tests/index.html
+f 644 dffe5fec735e0b0a4fe93c74d25f15926498f717ec08ea04fe47091c5203ff3a ./data/runs/selftest/20261222-081211/trivy-fs-results.json

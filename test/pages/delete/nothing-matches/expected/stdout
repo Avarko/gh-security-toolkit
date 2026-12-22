@@ -1,0 +1,14 @@
+🗑️  Delete Scan Operation
+   Channel: push-to-main
+   Timestamps: 20990101-000000
+   Mode: single
+
+📋 Scans to delete: 1
+   - 20990101-000000
+
+⚠️  No matching scans found in history
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20990101-000000
+
+✅ Deletion complete!
+   Removed from history: 0
+   Deleted directories: 0

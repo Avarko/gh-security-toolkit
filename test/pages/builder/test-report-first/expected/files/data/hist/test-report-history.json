@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "reports": [
+    {
+      "channel": "selftest",
+      "timestamp": "20261222-080948",
+      "metadata": {
+        "branch": "main",
+        "commit": "d708e078f422d0f323fde48374cb1ed02c162944",
+        "repository": "Avarko/gh-security-toolkit"
+      },
+      "hasJacoco": true,
+      "hasSurefire": true,
+      "dataPath": "data/runs/selftest/20261222-080948"
+    }
+  ]
+}

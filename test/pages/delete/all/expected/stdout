@@ -1,0 +1,27 @@
+🗑️  Delete Scan Operation
+   Channel: push-to-main
+   Timestamps: *
+   Mode: all
+
+📋 Scans to delete: 4
+   - 20251125-000000
+   - 20251123-143022
+   - 20251122-105346
+   - 20251124-091532
+
+   ✅ Removing from history: 20251122-105346
+   ✅ Removing from history: 20251123-143022
+   ✅ Removing from history: 20251124-091532
+   ✅ Removing from history: 20251125-000000
+✅ Updated scan-history.json
+   Before: 5 scans
+   After: 1 scans
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20251125-000000
+   ✅ Deleted directory: data/runs/push-to-main/20251123-143022
+   ✅ Deleted directory: data/runs/push-to-main/20251122-105346
+   ✅ Deleted directory: data/runs/push-to-main/20251124-091532
+   ✅ Deleted empty channel directory: data/runs/push-to-main
+
+✅ Deletion complete!
+   Removed from history: 4
+   Deleted directories: 3

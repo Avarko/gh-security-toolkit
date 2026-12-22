@@ -1,0 +1,6018 @@
+{
+  "version": 2,
+  "scans": [
+    {
+      "channel": "nightly",
+      "timestamp": "2025000004-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 4,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000005-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 5,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000006-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 6,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000007-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 7,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000008-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 8,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000009-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 9,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000010-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 10,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000011-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 11,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000012-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 12,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000013-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 13,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000014-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 14,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000015-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 15,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000016-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 16,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000017-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 17,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000018-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 18,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000019-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 19,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000020-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 20,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000021-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 21,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000022-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 22,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000023-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 23,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000024-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 24,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000025-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 25,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000026-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 26,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000027-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 27,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000028-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 28,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000029-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 29,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000030-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 30,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000031-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 31,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000032-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 32,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000033-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 33,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000034-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 34,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000035-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 35,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000036-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 36,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000037-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 37,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000038-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 38,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000039-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 39,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000040-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 40,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000041-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 41,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000042-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 42,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000043-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 43,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000044-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 44,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000045-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 45,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000046-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 46,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000047-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 47,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000048-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 48,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000049-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 49,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000050-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 50,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000051-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 51,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000052-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 52,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000053-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 53,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000054-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 54,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000055-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 55,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000056-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 56,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000057-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 57,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000058-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 58,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000059-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 59,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000060-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 60,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000061-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 61,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000062-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 62,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000063-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 63,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000064-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 64,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000065-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 65,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000066-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 66,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000067-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 67,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000068-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 68,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000069-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 69,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000070-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 70,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000071-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 71,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000072-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 72,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000073-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 73,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000074-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 74,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000075-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 75,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000076-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 76,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000077-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 77,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000078-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 78,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000079-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 79,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000080-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 80,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000081-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 81,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000082-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 82,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000083-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 83,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000084-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 84,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000085-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 85,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000086-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 86,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000087-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 87,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000088-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 88,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000089-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 89,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000090-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 90,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000091-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 91,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000092-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 92,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000093-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 93,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000094-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 94,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000095-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 95,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000096-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 96,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000097-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 97,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000098-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 98,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000099-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 99,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000100-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 100,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000101-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 101,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000102-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 102,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000103-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 103,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000104-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 104,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000105-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 105,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000106-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 106,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000107-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 107,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000108-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 108,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000109-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 109,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000110-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 110,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000111-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 111,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000112-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 112,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000113-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 113,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000114-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 114,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000115-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 115,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000116-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 116,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000117-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 117,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000118-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 118,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000119-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 119,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000120-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 120,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000121-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 121,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000122-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 122,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000123-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 123,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000124-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 124,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000125-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 125,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000126-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 126,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000127-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 127,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000128-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 128,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000129-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 129,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000130-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 130,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000131-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 131,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000132-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 132,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000133-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 133,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000134-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 134,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000135-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 135,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000136-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 136,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000137-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 137,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000138-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 138,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000139-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 139,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000140-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 140,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000141-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 141,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000142-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 142,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000143-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 143,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000144-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 144,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000145-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 145,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000146-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 146,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000147-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 147,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000148-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 148,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000149-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 149,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000150-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 150,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000151-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 151,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000152-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 152,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000153-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 153,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000154-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 154,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000155-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 155,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000156-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 156,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000157-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 157,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000158-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 158,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000159-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 159,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000160-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 160,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000161-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 161,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000162-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 162,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000163-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 163,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000164-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 164,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000165-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 165,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000166-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 166,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000167-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 167,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000168-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 168,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000169-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 169,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000170-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 170,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000171-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 171,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000172-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 172,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000173-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 173,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000174-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 174,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000175-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 175,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000176-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 176,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000177-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 177,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000178-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 178,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000179-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 179,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000180-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 180,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000181-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 181,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000182-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 182,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000183-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 183,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000184-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 184,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000185-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 185,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000186-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 186,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000187-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 187,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000188-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 188,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000189-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 189,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000190-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 190,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000191-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 191,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000192-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 192,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000193-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 193,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000194-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 194,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000195-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 195,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000196-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 196,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000197-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 197,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000198-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 198,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000199-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 199,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000200-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 200,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000201-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 201,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000202-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 202,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000203-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 203,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000204-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 204,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000205-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 205,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000206-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 206,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000207-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 207,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000208-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 208,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000209-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 209,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000210-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 210,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000211-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 211,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000212-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 212,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000213-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 213,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000214-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 214,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000215-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 215,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000216-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 216,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000217-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 217,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000218-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 218,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000219-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 219,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000220-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 220,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000221-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 221,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000222-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 222,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000223-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 223,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000224-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 224,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000225-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 225,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000226-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 226,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000227-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 227,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000228-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 228,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000229-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 229,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000230-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 230,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000231-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 231,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000232-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 232,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000233-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 233,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000234-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 234,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000235-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 235,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000236-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 236,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000237-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 237,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000238-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 238,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000239-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 239,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000240-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 240,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000241-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 241,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000242-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 242,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000243-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 243,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000244-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 244,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000245-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 245,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000246-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 246,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000247-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 247,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000248-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 248,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000249-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 249,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000250-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 250,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "selftest",
+      "timestamp": "2025000250-000000",
+      "metadata": {
+        "branch": "main",
+        "commit": "d708e078f422d0f323fde48374cb1ed02c162944",
+        "repository": "Avarko/gh-security-toolkit"
+      },
+      "trivyFsResults": {
+        "totalVulnerabilities": {
+          "CRITICAL": 7,
+          "HIGH": 15,
+          "MEDIUM": 6,
+          "LOW": 3
+        }
+      },
+      "trivyImageResults": {
+        "totalVulnerabilities": {
+          "CRITICAL": 0,
+          "HIGH": 2,
+          "MEDIUM": 0,
+          "LOW": 0
+        }
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000251-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 251,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000252-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 252,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000253-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 253,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000254-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 254,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000255-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 255,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000256-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 256,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000257-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 257,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000258-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 258,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000259-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 259,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000260-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 260,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000261-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 261,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000262-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 262,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000263-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 263,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000264-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 264,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000265-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 265,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000266-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 266,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000267-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 267,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000268-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 268,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000269-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 269,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000270-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 270,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000271-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 271,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000272-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 272,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000273-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 273,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000274-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 274,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000275-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 275,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000276-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 276,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000277-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 277,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000278-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 278,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000279-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 279,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000280-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 280,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000281-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 281,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000282-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 282,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000283-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 283,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000284-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 284,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000285-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 285,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000286-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 286,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000287-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 287,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000288-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 288,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000289-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 289,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000290-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 290,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000291-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 291,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000292-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 292,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000293-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 293,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000294-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 294,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000295-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 295,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000296-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 296,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000297-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 297,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000298-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 298,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000299-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 299,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000300-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 300,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000301-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 301,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000302-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 302,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000303-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 303,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000304-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 304,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000305-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 305,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000306-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 306,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000307-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 307,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000308-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 308,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000309-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 309,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000310-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 310,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000311-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 311,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000312-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 312,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000313-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 313,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000314-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 314,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000315-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 315,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000316-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 316,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000317-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 317,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000318-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 318,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000319-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 319,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000320-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 320,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000321-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 321,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000322-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 322,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000323-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 323,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000324-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 324,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000325-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 325,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000326-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 326,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000327-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 327,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000328-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 328,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000329-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 329,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000330-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 330,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000331-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 331,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000332-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 332,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000333-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 333,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000334-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 334,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000335-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 335,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000336-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 336,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000337-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 337,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000338-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 338,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000339-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 339,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000340-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 340,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000341-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 341,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000342-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 342,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000343-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 343,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000344-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 344,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000345-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 345,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000346-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 346,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000347-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 347,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000348-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 348,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000349-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 349,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000350-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 350,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000351-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 351,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000352-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 352,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000353-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 353,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000354-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 354,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000355-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 355,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000356-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 356,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000357-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 357,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000358-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 358,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000359-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 359,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000360-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 360,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000361-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 361,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000362-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 362,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000363-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 363,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000364-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 364,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000365-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 365,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000366-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 366,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000367-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 367,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000368-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 368,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000369-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 369,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000370-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 370,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000371-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 371,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000372-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 372,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000373-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 373,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000374-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 374,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000375-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 375,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000376-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 376,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000377-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 377,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000378-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 378,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000379-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 379,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000380-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 380,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000381-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 381,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000382-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 382,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000383-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 383,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000384-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 384,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000385-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 385,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000386-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 386,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000387-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 387,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000388-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 388,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000389-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 389,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000390-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 390,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000391-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 391,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000392-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 392,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000393-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 393,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000394-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 394,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000395-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 395,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000396-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 396,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000397-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 397,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000398-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 398,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000399-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 399,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000400-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 400,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000401-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 401,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000402-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 402,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000403-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 403,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000404-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 404,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000405-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 405,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000406-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 406,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000407-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 407,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000408-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 408,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000409-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 409,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000410-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 410,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000411-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 411,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000412-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 412,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000413-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 413,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000414-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 414,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000415-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 415,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000416-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 416,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000417-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 417,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000418-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 418,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000419-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 419,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000420-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 420,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000421-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 421,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000422-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 422,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000423-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 423,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000424-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 424,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000425-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 425,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000426-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 426,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000427-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 427,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000428-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 428,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000429-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 429,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000430-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 430,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000431-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 431,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000432-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 432,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000433-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 433,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000434-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 434,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000435-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 435,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000436-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 436,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000437-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 437,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000438-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 438,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000439-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 439,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000440-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 440,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000441-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 441,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000442-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 442,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000443-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 443,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000444-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 444,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000445-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 445,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000446-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 446,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000447-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 447,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000448-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 448,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000449-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 449,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000450-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 450,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000451-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 451,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000452-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 452,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000453-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 453,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000454-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 454,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000455-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 455,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000456-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 456,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000457-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 457,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000458-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 458,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000459-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 459,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000460-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 460,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000461-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 461,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000462-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 462,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000463-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 463,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000464-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 464,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000465-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 465,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000466-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 466,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000467-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 467,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000468-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 468,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000469-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 469,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000470-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 470,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000471-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 471,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000472-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 472,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000473-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 473,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000474-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 474,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000475-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 475,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000476-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 476,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000477-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 477,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000478-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 478,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000479-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 479,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000480-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 480,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000481-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 481,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000482-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 482,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000483-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 483,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000484-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 484,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000485-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 485,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000486-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 486,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000487-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 487,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000488-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 488,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000489-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 489,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000490-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 490,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000491-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 491,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000492-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 492,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000493-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 493,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000494-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 494,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000495-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 495,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000496-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 496,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000497-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 497,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000498-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 498,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000499-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 499,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000500-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 500,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000501-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 501,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "2025000502-000000",
+      "metadata": {
+        "branch": "main"
+      },
+      "semgrepResults": {
+        "totalErrors": 502,
+        "totalWarnings": 0,
+        "totalInfos": 0
+      }
+    }
+  ]
+}

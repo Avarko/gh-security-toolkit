@@ -1,0 +1,2 @@
+// written by hand
+{input: {outdir: '@SHARED@/selftest-scan', pagesRoot: '@CASE@/root', dashboardBuildDir: ''}, metadata: {timestamp: 20261222-081211, channel: selftest, branch: true, commitSha: 12345, unknown: [1, {}]}}

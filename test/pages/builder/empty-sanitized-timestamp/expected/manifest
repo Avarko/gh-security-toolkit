@@ -1,0 +1,10 @@
+d 755 ./data
+d 755 ./data/hist
+f 644 acfd674692d5a220af3529e68fb7d0f4350676282a0f2b5ae20878f03609b516 ./data/hist/test-report-history.json
+d 755 ./data/runs
+d 755 ./data/runs/selftest
+d 755 ./data/runs/selftest/coverage
+f 644 86e5f92caf2fd33b2c7ea33b8c5be2dc7582eba499c4dce26c17ccc84737f0f7 ./data/runs/selftest/coverage/index.html
+f 644 94e4b8108fc66337a1b75ba4847289c88e885e912c5464f996950b0443dbfe5d ./data/runs/selftest/scan-run.json
+d 755 ./data/runs/selftest/tests
+f 644 6b22ce78b57760bf8cf261517a8bd76cf9ef7eee018ca4588bfe089cfa6f19ba ./data/runs/selftest/tests/index.html

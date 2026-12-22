@@ -1,0 +1,58 @@
+{
+  "format_version": "2.0",
+  "toolkit": {
+    "release": "d708e078f422d0f323fde48374cb1ed02c162944",
+    "repository": "Avarko/gh-security-toolkit",
+    "image": "ghcr.io/avarko/gh-security-toolkit@sha256:0184301ea374b22c23937ddf3b237ceb9d70e8854b6be596cfc29d24cfe28ecd",
+    "image_revision": "a05d2d99d0374d992b5a493b4cc98cecdf06d692",
+    "tools": {
+      "trivy": "v0.77.0",
+      "semgrep": "v1.185.0",
+      "trivy_db_helper": "helper-v1.4.1"
+    }
+  },
+  "databases": {
+    "update_exit_code": 0,
+    "main": "20261222",
+    "java": "20261222"
+  },
+  "target": {
+    "path": "fs",
+    "git": {
+      "remote": "https://github.com/Avarko/gh-security-toolkit",
+      "commit": "d708e078f422d0f323fde48374cb1ed02c162944",
+      "describe": null
+    },
+    "config_files": [],
+    "pull_request_config": null,
+    "image": {
+      "ref": "fixture-image:test",
+      "id": "sha256:bf8527eb54c3680e728d5b4b383a8ba730d72dae7236fbc8dff97ed6b224a731",
+      "repo_digest": null
+    }
+  },
+  "run": {
+    "repository": "Avarko/gh-security-toolkit",
+    "url": "https://github.com/Avarko/gh-security-toolkit/actions/runs/51007412438/attempts/1",
+    "started_at": "2026-12-22T08:09:49Z",
+    "finished_at": "2026-12-22T08:12:11Z"
+  },
+  "scanners": {
+    "fs": {
+      "status": "ok",
+      "file": "trivy-fs.json"
+    },
+    "config": {
+      "status": "ok",
+      "file": "trivy-config.json"
+    },
+    "image": {
+      "status": "ok",
+      "file": "trivy-image.json"
+    },
+    "semgrep": {
+      "status": "ok",
+      "file": "semgrep.json"
+    }
+  }
+}

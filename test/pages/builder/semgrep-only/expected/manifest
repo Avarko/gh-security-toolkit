@@ -1,0 +1,15 @@
+f 644 2d37b7d3c5f1699969abd2a7a222949ca344ebe77b25911e0cffeb38303a102b ./404.html
+d 755 ./assets
+f 644 6fe36e2c24b91bd343765d240925c33da4ba3b47c44110c84e63a1d7c8e58c39 ./assets/index-3f9a1c.js
+d 755 ./assets/vendor
+f 644 0fd44d755406a383db4459ca94252395dcabd5255e1651555f016383617510ec ./assets/vendor/echarts-77aa01.js
+d 755 ./data
+d 755 ./data/hist
+f 644 a9ed12e06c2f7ef655e4854a10a15a55b85547f7f44f3287aa2d14da7e732142 ./data/hist/scan-history.json
+d 755 ./data/runs
+d 755 ./data/runs/selftest
+d 755 ./data/runs/selftest/20261222-081211
+f 644 81e6c7527fb270fb5a48338edc6f6e8eaaf9549713f9ad65db8a98c29249f846 ./data/runs/selftest/20261222-081211/scan-run.json
+f 644 21ba5eb48599630ecbbe20a7b78d26a7bb0c0a7669772c36e77e58c364c72bc7 ./data/runs/selftest/20261222-081211/semgrep-results.json
+f 644 28384fbc10bc92b334cf46a9da4fc12c439cfea96f8135e25e2439c942aded42 ./favicon.ico
+f 644 8386fd6b91d06cf0035ddf35b0377ab450e1110aa8222d0799c5628eecd2dc05 ./index.html

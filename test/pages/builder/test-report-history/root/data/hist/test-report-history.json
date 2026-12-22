@@ -1,0 +1,10 @@
+{
+  "version": 0,
+  "reports": [
+    {"channel": "nightly", "timestamp": "20261221-020000", "metadata": {"branch": "main", "commit": "abc", "repository": "o/r"}, "hasJacoco": true, "hasSurefire": "TRUE", "dataPath": "data/runs/nightly/20261221-020000", "extra": [1, 2]},
+    {"channel": "selftest", "timestamp": "20261222-080948", "hasJacoco": false},
+    null,
+    {"timestamp": "20261220-000000"},
+    {"channel": "selftest", "timestamp": "20261223-000000", "metadata": null, "hasSurefire": null, "dataPath": "x<y>&z"}
+  ]
+}

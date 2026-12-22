@@ -1,0 +1,11 @@
+📦 Processing scan data for: 2025/11/21 05:55:32 (local)
+   Compact timestamp: 20251121055532local
+   Channel: selftest
+📁 Data root: /data/ (single-tenant mode)
+   ✅ Copied trivy-fs-results.json
+   ✅ Copied trivy-image-results.json
+   ✅ Copied semgrep-results.json
+   ✅ Wrote scan-run.json
+   ✅ Updated scan-history.json at @CASE@/root/data/hist/scan-history.json (1 entries)
+✅ Data processing complete!
+   Run data: @CASE@/root/data/runs/selftest/20251121055532local

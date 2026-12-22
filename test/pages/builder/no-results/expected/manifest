@@ -1,0 +1,7 @@
+d 755 ./data
+d 755 ./data/hist
+f 644 d6e38440467cbe1855bf86ed6b50d53624d2ecc7a9311808c196da703edd86a6 ./data/hist/scan-history.json
+d 755 ./data/runs
+d 755 ./data/runs/selftest
+d 755 ./data/runs/selftest/20261222-081211
+f 644 81e6c7527fb270fb5a48338edc6f6e8eaaf9549713f9ad65db8a98c29249f846 ./data/runs/selftest/20261222-081211/scan-run.json

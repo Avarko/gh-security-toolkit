@@ -1,0 +1,2 @@
+﻿// kept by hand
+{version: '2', scans: [{channel: nightly, timestamp: '20251101-000000', semgrepResults: {totalErrors: 0x1p3d}}, {'channel': "nightly"; "timestamp" => "20251102-000000"},]}

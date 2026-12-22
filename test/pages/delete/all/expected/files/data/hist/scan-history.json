@@ -1,0 +1,21 @@
+{
+  "version": 2.0,
+  "scans": [
+    {
+      "channel": "nightly",
+      "timestamp": "20251122-105346",
+      "metadata": {
+        "nested": [
+          1.0,
+          null,
+          2.5,
+          true,
+          "x\u003dy",
+          {}
+        ],
+        "big": 1.8014398509481984E16,
+        "tiny": 1.0E-5
+      }
+    }
+  ]
+}

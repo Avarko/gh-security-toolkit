@@ -1,0 +1,60 @@
+🗑️  Delete Scan Operation
+   Channel: push-to-main
+   Timestamps: 20250101-010000,20250115-150000,20250201-020000,20250215-060000,20250301-030000,20250315-210000,20250401-040000,20250415-120000,20250501-050000,20250515-030000,20250601-060000,20250615-180000,20250701-070000,20250715-090000,20250801-080000,20250815-000000,20250901-090000,20250915-150000,20251001-100000,20251015-060000,20251101-110000,20251115-210000,20251201-120000,20251215-120000
+   Mode: list
+
+📋 Scans to delete: 24
+   - 20250715-090000
+   - 20251201-120000
+   - 20250201-020000
+   - 20250515-030000
+   - 20250115-150000
+   - 20250415-120000
+   - 20250601-060000
+   - 20251115-210000
+   - 20250301-030000
+   - 20251015-060000
+   - 20250615-180000
+   - 20250701-070000
+   - 20251001-100000
+   - 20250815-000000
+   - 20250401-040000
+   - 20250801-080000
+   - 20250901-090000
+   - 20250315-210000
+   - 20251215-120000
+   - 20250915-150000
+   - 20251101-110000
+   - 20250101-010000
+   - 20250215-060000
+   - 20250501-050000
+
+⚠️  No matching scans found in history
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250715-090000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20251201-120000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250201-020000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250515-030000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250115-150000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250415-120000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250601-060000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20251115-210000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250301-030000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20251015-060000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250615-180000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250701-070000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20251001-100000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250815-000000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250401-040000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250801-080000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250901-090000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250315-210000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20251215-120000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250915-150000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20251101-110000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250101-010000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250215-060000
+   ⚠️  Directory not found (already deleted?): data/runs/push-to-main/20250501-050000
+
+✅ Deletion complete!
+   Removed from history: 0
+   Deleted directories: 0
