@@ -712,9 +712,22 @@ same workflow file (or `baseline-workflow`), that called this toolkit's
 one from a fork, a `pull_request_target` or `workflow_run` run, or a tag named
 like the branch could otherwise upload a baseline that hides its findings.
 **A pull request workflow that compares with another workflow's baseline**
-(a nightly one) gets none until `baseline-workflow` names that file. With
-no baseline there is nothing new, so `fail-on` passes and Slack stays quiet:
-set `baseline-workflow` when you upgrade. Artifacts expire,
+(a nightly one) gets none until `baseline-workflow` names that file. The
+baseline job warns that it skipped those runs, but with no baseline there is
+nothing new, so `fail-on` passes and Slack reports nothing new: set
+`baseline-workflow` when you upgrade.
+
+**Site data from runs that no longer qualify** stops `publish: pages`: when
+none of the 20 newest site data artifacts comes from a qualifying run, the
+history job fails rather than start the history over. That is the case after
+upgrading if the last publishes ran from another event, through v2's
+composite actions (which leave no `referenced_workflows`), or through the
+toolkit under another repository name (a rename or transfer: the runs name
+the old one). Look at the runs the job lists. If they are yours, keep a copy
+of the newest artifact (`gh run download <run> -n
+__gh_security_toolkit__github_pages_site_data`) and delete the listed ones;
+the next publish then starts a new history. The old one cannot be carried
+over: restoring it is exactly what the check refuses. Artifacts expire,
 so run the workflow on a schedule; when the newest has expired, the next run
 has nothing to compare with and becomes the new baseline. When `fail-on`
 fails the run, the scan is not saved, so the regression keeps failing until it

@@ -50,6 +50,8 @@ if [ -z "$branch" ]; then
 		|| { echo "::error::could not read the default branch of ${GITHUB_REPOSITORY}"; exit 1; }
 fi
 [ -n "$branch" ] || { echo "::error::could not tell the default branch; set baseline-branch"; exit 1; }
+# It goes into an API path below.
+[[ $branch =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::branch '$branch': only letters, digits, . _ / and - are supported"; exit 1; }
 
 workflow=${INPUT_BASELINE_WORKFLOW:-}
 if [ -z "$workflow" ]; then
@@ -111,8 +113,9 @@ while IFS=$'\t' read -r id run_id sha; do
 		continue
 	fi
 	# identical or behind: the commit is the branch's tip or in its history.
-	# 404: not a commit of this repository's history at all.
-	if cmp=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${branch}...${sha}?per_page=1" --jq '.status' 2>&1); then
+	# 404: not a commit of this repository's history at all. heads/: a bare
+	# name would also match a tag of that name, the case this is about.
+	if cmp=$(gh api "repos/${GITHUB_REPOSITORY}/compare/heads/${branch}...${sha}?per_page=1" --jq '.status' 2>&1); then
 		:
 	elif grep -q 'HTTP 404' <<<"$cmp"; then
 		cmp=missing
