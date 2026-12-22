@@ -654,7 +654,9 @@ A release is four steps, each of which someone decides:
    pinned by commit, and every "`<release commit>`" placeholder an example of
    something not yet released was written with, to the new release's commit,
    which only exists once it is tagged. Examples otherwise go on naming an
-   older release, and new callers copy it.
+   older release, and new callers copy it. Run it on a new branch, review the
+   diff, and commit and merge it like any other change, through a pull
+   request. The workflow's summary says the same.
 
 A bad release is followed by the next patch release, or `v3` is moved back to
 the previous one. Within v3, inputs, outputs, artifact and report file names
