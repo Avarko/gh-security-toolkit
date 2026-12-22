@@ -30,11 +30,6 @@ SITE="$WORK/site"
 mkdir -p "$ROOT" "$SITE" "$WORK/site-data"
 
 "$TOOLKIT/lib/pages/validate-github-context.sh" "${GITHUB_REPOSITORY_OWNER:-}" "${GITHUB_REPOSITORY:-}"
-"$TOOLKIT/scripts/install-jbang.sh"
-# install-jbang.sh puts jbang on GITHUB_PATH for later steps; this step
-# needs it now, from where that script unpacks it.
-JBANG=$(ls -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}"/jbang-*/jbang-*/bin/jbang 2>/dev/null | head -n 1)
-[ -x "$JBANG" ] || { echo "::error::jbang was not installed" >&2; exit 1; }
 
 echo "🎨 Building the dashboard from this toolkit commit"
 rm -rf "$WORK/dashboard-src"
@@ -48,7 +43,10 @@ cd "$ROOT"
 "$TOOLKIT/lib/pages/create-config.sh" "$OUTDIR" "$WORK/builder-config.json" "" "$WORK/dashboard-build"
 
 echo "🏗️  Building GitHub Pages (incremental update)..."
-"$JBANG" "$TOOLKIT/scripts/github_pages_builder.java" "$WORK/builder-config.json"
+# TypeScript that Node runs as it is (type stripping): no compiler, no
+# packages, only node: built-ins. The dashboard build above already needed
+# the Node the job set up.
+node "$TOOLKIT/lib/pages/site-builder.ts" "$WORK/builder-config.json"
 
 "$TOOLKIT/lib/pages/archive-scan-history.sh" "$ROOT" "$WORK/site-data"
 
