@@ -197,6 +197,7 @@ jobs:
           INPUT_BASELINE_BRANCH: ${{ inputs.baseline-branch }}
           INPUT_BASELINE_WORKFLOW: ${{ inputs.baseline-workflow }}
           REPOSITORY_ID: ${{ github.repository_id }}
+          TOOLKIT_REPOSITORY: ${{ job.workflow_repository }}
         run: '"$TOOLKIT/lib/findings/fetch-baseline.sh" "$OUT"'
 
       # Named per channel and attempt, and handed over by id: two calls in

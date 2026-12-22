@@ -706,10 +706,15 @@ Outputs: `results-artifact` (the artifact with the reports, `manifest.json`,
 `findings.json` and `FINDINGS.md`), `new-high-critical`, `has-previous`.
 
 Only artifacts uploaded by push, schedule or workflow_dispatch runs of this
-repository on its baseline branch, of the same workflow file (or
-`baseline-workflow`), are read: a pull request runs its own copy of the
-workflow, and one from a fork, or a `pull_request_target` or `workflow_run`
-run, could otherwise upload a baseline that hides its findings. Artifacts expire,
+repository on its baseline branch (the run's commit on that branch), of the
+same workflow file (or `baseline-workflow`), that called this toolkit's
+`scan.yml`, are read: a pull request runs its own copy of the workflow, and
+one from a fork, a `pull_request_target` or `workflow_run` run, or a tag named
+like the branch could otherwise upload a baseline that hides its findings.
+**A pull request workflow that compares with another workflow's baseline**
+(a nightly one) gets none until `baseline-workflow` names that file. With
+no baseline there is nothing new, so `fail-on` passes and Slack stays quiet:
+set `baseline-workflow` when you upgrade. Artifacts expire,
 so run the workflow on a schedule; when the newest has expired, the next run
 has nothing to compare with and becomes the new baseline. When `fail-on`
 fails the run, the scan is not saved, so the regression keeps failing until it

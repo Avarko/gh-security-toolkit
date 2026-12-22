@@ -100,7 +100,7 @@ echo "📦 Restoring GitHub Pages site data from the previous run..."
 # An empty list would make tar extract everything.
 if [ -s "$members" ]; then
     tar -xzf "$ARCHIVE" -C "$PAGES_ROOT" --no-same-owner --no-same-permissions \
-        --no-wildcards --verbatim-files-from -T "$members"
+        --no-wildcards --no-recursion --verbatim-files-from -T "$members"
 fi
 
 # The shape the builder writes (ScanHistory, TestReportHistory). A history
