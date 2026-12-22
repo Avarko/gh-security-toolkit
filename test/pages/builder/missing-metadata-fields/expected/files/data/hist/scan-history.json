@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "scans": [
+    {
+      "channel": "selftest",
+      "timestamp": "20261222-081211",
+      "metadata": {},
+      "trivyFsResults": {
+        "totalVulnerabilities": {
+          "CRITICAL": 7,
+          "HIGH": 15,
+          "MEDIUM": 6,
+          "LOW": 3
+        }
+      },
+      "trivyImageResults": {
+        "totalVulnerabilities": {
+          "CRITICAL": 0,
+          "HIGH": 2,
+          "MEDIUM": 0,
+          "LOW": 0
+        }
+      }
+    }
+  ]
+}

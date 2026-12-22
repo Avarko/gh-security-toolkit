@@ -1,0 +1,2 @@
+﻿# by hand
+{version: 2, scans: [{channel: push-to-main, timestamp: 20251122-105346}, {channel: 'push-to-main', timestamp: '20251123-143022', n: 0x10, s: 'it''s'}, {channel: "a", timestamp: "b", list: [1,,2]}]}

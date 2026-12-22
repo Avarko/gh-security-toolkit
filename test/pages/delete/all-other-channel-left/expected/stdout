@@ -1,0 +1,18 @@
+🗑️  Delete Scan Operation
+   Channel: nightly
+   Timestamps: *
+   Mode: all
+
+📋 Scans to delete: 1
+   - 20251122-105346
+
+   ✅ Removing from history: 20251122-105346
+✅ Updated scan-history.json
+   Before: 5 scans
+   After: 4 scans
+   ✅ Deleted directory: data/runs/nightly/20251122-105346
+   ✅ Deleted empty channel directory: data/runs/nightly
+
+✅ Deletion complete!
+   Removed from history: 1
+   Deleted directories: 1

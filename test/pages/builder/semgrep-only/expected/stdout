@@ -1,0 +1,11 @@
+📦 Processing scan data for: 2026-12-22-081211Z
+   Compact timestamp: 20261222-081211
+   Channel: selftest
+📁 Data root: /data/ (single-tenant mode)
+🎨 Merging dashboard from: @SHARED@/dashboard
+   ✅ Dashboard merged successfully
+   ✅ Copied semgrep-results.json
+   ✅ Wrote scan-run.json
+   ✅ Updated scan-history.json at @CASE@/root/data/hist/scan-history.json (1 entries)
+✅ Data processing complete!
+   Run data: @CASE@/root/data/runs/selftest/20261222-081211

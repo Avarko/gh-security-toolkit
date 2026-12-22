@@ -1,0 +1,14 @@
+📦 Processing scan data for: 2025000250-000000
+   Compact timestamp: 2025000250-000000
+   Channel: selftest
+📁 Data root: /data/ (single-tenant mode)
+🎨 Merging dashboard from: @SHARED@/dashboard
+   ✅ Dashboard merged successfully
+   ✅ Copied trivy-fs-results.json
+   ✅ Copied trivy-image-results.json
+   ✅ Copied semgrep-results.json
+   ✅ Wrote scan-run.json
+   📦 Removing 4 oldest scan history entries (limit: 500)
+   ✅ Updated scan-history.json at @CASE@/root/data/hist/scan-history.json (500 entries)
+✅ Data processing complete!
+   Run data: @CASE@/root/data/runs/selftest/2025000250-000000

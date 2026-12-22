@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "scans": [
+    {
+      "channel": "team//web/",
+      "timestamp": "20261222-081211",
+      "metadata": {
+        "branch": "main",
+        "commit": "d708e078f422d0f323fde48374cb1ed02c162944",
+        "repository": "Avarko/gh-security-toolkit"
+      },
+      "trivyFsResults": {
+        "totalVulnerabilities": {
+          "CRITICAL": 7,
+          "HIGH": 15,
+          "MEDIUM": 6,
+          "LOW": 3
+        }
+      },
+      "trivyImageResults": {
+        "totalVulnerabilities": {
+          "CRITICAL": 0,
+          "HIGH": 2,
+          "MEDIUM": 0,
+          "LOW": 0
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+f 644 2d37b7d3c5f1699969abd2a7a222949ca344ebe77b25911e0cffeb38303a102b ./404.html
+d 755 ./assets
+f 644 6fe36e2c24b91bd343765d240925c33da4ba3b47c44110c84e63a1d7c8e58c39 ./assets/index-3f9a1c.js
+d 755 ./assets/vendor
+f 644 0fd44d755406a383db4459ca94252395dcabd5255e1651555f016383617510ec ./assets/vendor/echarts-77aa01.js
+d 755 ./data
+d 755 ./data/hist
+f 644 d6e38440467cbe1855bf86ed6b50d53624d2ecc7a9311808c196da703edd86a6 ./data/hist/scan-history.json
+d 755 ./data/runs
+d 755 ./data/runs/selftest
+d 755 ./data/runs/selftest/20261222-081211
+f 644 b11cbbbe5dc10838d2755889fb7cc65fe25ba60afd1f087525db43e1c49abae7 ./data/runs/selftest/20261222-081211/DEPENDABOT_SUMMARY.md
+f 644 81e6c7527fb270fb5a48338edc6f6e8eaaf9549713f9ad65db8a98c29249f846 ./data/runs/selftest/20261222-081211/scan-run.json
+f 644 b4df3dc88af7ee9b19ed2bf924ee5273597aac8cb262b38d40dcc24d6a6128ce ./data/runs/selftest/20261222-081211/semgrep-results.json
+f 644 9925fe27ba8a980e8c26f57c4b244cb9e9a3bee9017bc26b0c4df8beff2fa68c ./data/runs/selftest/20261222-081211/trivy-fs-results.json
+f 644 3ee42a8fa03e7fcdcb07efcd9194f20bfb64d15733407d6f90fccffd92df3666 ./data/runs/selftest/20261222-081211/trivy-image-results.json
+f 644 28384fbc10bc92b334cf46a9da4fc12c439cfea96f8135e25e2439c942aded42 ./favicon.ico
+f 644 8386fd6b91d06cf0035ddf35b0377ab450e1110aa8222d0799c5628eecd2dc05 ./index.html

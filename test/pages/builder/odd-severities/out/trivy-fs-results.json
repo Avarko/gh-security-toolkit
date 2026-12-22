@@ -1,0 +1,65 @@
+{
+  "SchemaVersion": 2,
+  "Results": [
+    {
+      "Target": "package-lock.json",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-1",
+          "Severity": "critical"
+        },
+        {
+          "VulnerabilityID": "CVE-2",
+          "Severity": [
+            "HIGH"
+          ]
+        },
+        {
+          "VulnerabilityID": "CVE-3",
+          "Severity": "UNKNOWN"
+        },
+        {
+          "VulnerabilityID": "CVE-4"
+        },
+        {
+          "VulnerabilityID": "CVE-5",
+          "Severity": " LOW"
+        },
+        {
+          "VulnerabilityID": "CVE-6",
+          "Severity": "Medium"
+        }
+      ]
+    },
+    {
+      "Target": "Dockerfile",
+      "Misconfigurations": [
+        {
+          "ID": "DS-0002",
+          "Severity": "HIGH"
+        },
+        {
+          "ID": "DS-0026",
+          "Severity": "LOW"
+        }
+      ]
+    },
+    {
+      "Target": "empty",
+      "Vulnerabilities": null,
+      "Misconfigurations": []
+    },
+    {
+      "Target": "after",
+      "Vulnerabilities": [
+        {
+          "Severity": "CRITICAL"
+        },
+        5,
+        {
+          "Severity": "CRITICAL"
+        }
+      ]
+    }
+  ]
+}

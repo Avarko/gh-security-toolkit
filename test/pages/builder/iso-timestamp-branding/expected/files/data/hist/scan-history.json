@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "scans": [
+    {
+      "channel": "selftest",
+      "timestamp": "20251119-155624",
+      "metadata": {
+        "branch": "feature/\u003cx\u003e\u0026y\u003d\u0027z\u0027\u003dé\u2028",
+        "commit": "",
+        "repository": "Avarko/gh-security-toolkit"
+      },
+      "trivyFsResults": {
+        "totalVulnerabilities": {
+          "CRITICAL": 7,
+          "HIGH": 15,
+          "MEDIUM": 6,
+          "LOW": 3
+        }
+      },
+      "trivyImageResults": {
+        "totalVulnerabilities": {
+          "CRITICAL": 0,
+          "HIGH": 2,
+          "MEDIUM": 0,
+          "LOW": 0
+        }
+      }
+    }
+  ]
+}

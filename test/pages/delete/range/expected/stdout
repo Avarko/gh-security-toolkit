@@ -1,0 +1,20 @@
+🗑️  Delete Scan Operation
+   Channel: push-to-main
+   Timestamps: 20251123-000000..20251124-235959
+   Mode: range
+
+📋 Scans to delete: 2
+   - 20251123-143022
+   - 20251124-091532
+
+   ✅ Removing from history: 20251123-143022
+   ✅ Removing from history: 20251124-091532
+✅ Updated scan-history.json
+   Before: 5 scans
+   After: 3 scans
+   ✅ Deleted directory: data/runs/push-to-main/20251123-143022
+   ✅ Deleted directory: data/runs/push-to-main/20251124-091532
+
+✅ Deletion complete!
+   Removed from history: 2
+   Deleted directories: 2

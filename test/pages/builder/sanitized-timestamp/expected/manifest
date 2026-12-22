@@ -1,0 +1,10 @@
+d 755 ./data
+d 755 ./data/hist
+f 644 44cfd4bf0451c2b52387b48335b6d86dec85c4e2dcf01b2c11b2179ce245796d ./data/hist/scan-history.json
+d 755 ./data/runs
+d 755 ./data/runs/selftest
+d 755 ./data/runs/selftest/20251121055532local
+f 644 eda8012fbfb3ae771e3ea1f07aa153a3dfdf5c2726c2482b55b8cc006320f76f ./data/runs/selftest/20251121055532local/scan-run.json
+f 644 5251625d84ae1d23e21ed55ed14731313a546a8d750be15bdb4ab323a4afb342 ./data/runs/selftest/20251121055532local/semgrep-results.json
+f 644 dffe5fec735e0b0a4fe93c74d25f15926498f717ec08ea04fe47091c5203ff3a ./data/runs/selftest/20251121055532local/trivy-fs-results.json
+f 644 dbc78d92d403d9115a264c1e02e881993273af366d664c37172296402bfb7951 ./data/runs/selftest/20251121055532local/trivy-image-results.json

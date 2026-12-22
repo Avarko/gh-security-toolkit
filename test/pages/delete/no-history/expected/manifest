@@ -1,0 +1,13 @@
+d 755 ./data
+d 755 ./data/runs
+d 755 ./data/runs/nightly
+d 755 ./data/runs/nightly/20251122-105346
+f 644 ed9a59db2fab33a69434a6bbecfe86a8df66d7a8ead0f8c5cfc31ff7ac8ca6d6 ./data/runs/nightly/20251122-105346/scan-run.json
+f 644 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a ./data/runs/nightly/20251122-105346/trivy-fs-results.json
+d 755 ./data/runs/push-to-main
+d 755 ./data/runs/push-to-main/20251122-105346
+f 644 ed9a59db2fab33a69434a6bbecfe86a8df66d7a8ead0f8c5cfc31ff7ac8ca6d6 ./data/runs/push-to-main/20251122-105346/scan-run.json
+f 644 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a ./data/runs/push-to-main/20251122-105346/trivy-fs-results.json
+d 755 ./data/runs/push-to-main/20251124-091532
+f 644 ed9a59db2fab33a69434a6bbecfe86a8df66d7a8ead0f8c5cfc31ff7ac8ca6d6 ./data/runs/push-to-main/20251124-091532/scan-run.json
+f 644 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a ./data/runs/push-to-main/20251124-091532/trivy-fs-results.json

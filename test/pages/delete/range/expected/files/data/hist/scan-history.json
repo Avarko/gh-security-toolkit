@@ -1,0 +1,47 @@
+{
+  "version": 2.0,
+  "scans": [
+    {
+      "channel": "push-to-main",
+      "timestamp": "20251122-105346",
+      "metadata": {
+        "branch": "main",
+        "commit": "abc\u003cdef\u003e",
+        "repository": "o/r"
+      },
+      "trivyFsResults": {
+        "totalVulnerabilities": {
+          "CRITICAL": 0.0,
+          "HIGH": 12.0,
+          "MEDIUM": 1.0E7,
+          "LOW": -0.0
+        }
+      },
+      "semgrepResults": {
+        "totalErrors": 1.0,
+        "totalWarnings": 2.0,
+        "totalInfos": 3.0
+      }
+    },
+    {
+      "channel": "nightly",
+      "timestamp": "20251122-105346",
+      "metadata": {
+        "nested": [
+          1.0,
+          null,
+          2.5,
+          true,
+          "x\u003dy",
+          {}
+        ],
+        "big": 1.8014398509481984E16,
+        "tiny": 1.0E-5
+      }
+    },
+    {
+      "channel": "push-to-main",
+      "timestamp": "20251125-000000"
+    }
+  ]
+}

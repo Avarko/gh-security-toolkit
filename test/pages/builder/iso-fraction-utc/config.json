@@ -1,0 +1,22 @@
+{
+  "input": {
+    "outdir": "@SHARED@/selftest-scan",
+    "pagesRoot": "@CASE@/root",
+    "dashboardBuildDir": ""
+  },
+  "metadata": {
+    "type": "security-scan",
+    "timestamp": "2025-11-19t23:59:60.123456789z",
+    "channel": "selftest",
+    "branch": "main",
+    "repository": null,
+    "commitSha": "d708e078f422d0f323fde48374cb1ed02c162944",
+    "scanId": "51007412438",
+    "ciJobName": "Test workflows",
+    "ciJobUrl": "https://github.com/Avarko/gh-security-toolkit/actions/runs/51007412438",
+    "actorName": "ci-actor",
+    "orgDisplayName": "",
+    "orgLogoUrl": "",
+    "repoDisplayName": ""
+  }
+}

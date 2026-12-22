@@ -1,0 +1,12 @@
+📦 Processing scan data for: 2026-12-22-081211Z
+   Compact timestamp: 20261222-081211
+   Channel: selftest
+📁 Data root: /data/ (single-tenant mode)
+   ✅ Copied trivy-fs-results.json
+   ✅ Copied DEPENDABOT_SUMMARY.md
+   ✅ Copied coverage/
+   ✅ Copied tests/
+   ✅ Wrote scan-run.json
+   ✅ Updated test-report-history.json at @CASE@/root/data/hist/test-report-history.json (1 entries)
+✅ Data processing complete!
+   Run data: @CASE@/root/data/runs/selftest/20261222-081211
