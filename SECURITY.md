@@ -183,7 +183,11 @@ machines that run scanx through a release approved in the `release`
 environment, not through a merge. Today any writer can still create a `v*`
 tag (the tag rules forbid moving and deleting them, not creating), so the
 release gate holds only once tag creation is restricted to the release
-workflow; until then a tag on main is as strong as main itself.
+workflow; until then a tag on main is as strong as main itself. A clone
+still on the `main` branch with no qualifying release to move to (before the
+first one, or if every one were deleted) follows main's tip; a clone already
+on a release stays there, and the 14-day floor refuses scans once no check
+has confirmed it is the newest release.
 
 Boundary (4) is defended in the client, and a client is not where isolation can be enforced -- per-tenant
 hosting is (F-7).

@@ -47,8 +47,8 @@ checks described below are the same ones.
 
 ### Install
 
-Requires Docker, git and GNU make 4+ (macOS: `brew install make`, then
-`export SCANX_MAKE=gmake`).
+Requires Docker, git 2.31+ and GNU make 4+ (macOS: `brew install make`, then
+`export SCANX_MAKE=gmake`; Apple's git is new enough).
 
 ```bash
 gh repo clone Avarko/gh-security-toolkit ~/.local/share/scanx
@@ -268,7 +268,8 @@ holds for `SCANX_CHECK_INTERVAL_MINUTES` (10), so scans in quick succession do
 not repeat it; `0` checks on every run. A clone with local commits or uncommitted changes
 is reported and left as it is. If the network cannot be reached the scan goes
 on with what is installed and says so; after 14 days without a confirmed-current
-check, scans refuse, as described in [What keeps itself current](#what-keeps-itself-current).
+check, scans refuse, as described in [What keeps itself current](#what-keeps-itself-current);
+on a release, "current" means the newest release scanx would move to.
 Offline, each scan tries the registry once before going on.
 `SCANX_NO_UPDATE=1` skips the check for one command; `SCANX_OFFLINE=1` is the
 way out on an air-gapped machine. The databases refresh themselves as before.
@@ -280,7 +281,10 @@ tags is restricted to that workflow, anyone who can push a tag can make one on
 `main`'s tip, and that runs too. A clone on another branch, or any clone with
 `SCANX_FOLLOW=branch`, fast-forwards to its branch's upstream instead: that is
 for work on scanx itself, and runs whatever lands on that branch. To return to
-releases: `git -C <clone> switch main`, then `scanx update`.
+releases: `git -C <clone> switch main`, then `scanx update`. If `main` is ever
+rewritten so that it no longer contains the release a clone is on, scanx says
+so, `scanx update` fails, and the clone stays where it is until
+`git -C <clone> switch -C main origin/main`.
 
 `scanx` is run directly from the command line. Project Makefiles should not
 wrap it: repositories are shared with developers who do not have scanx.
