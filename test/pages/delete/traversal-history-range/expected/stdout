@@ -1,0 +1,17 @@
+🗑️  Delete Scan Operation
+   Channel: c
+   Timestamps: 20250101-000000..20250103-000000
+   Mode: range
+
+📋 Scans to delete: 1
+   - 20250101-000000
+
+   ✅ Removing from history: 20250101-000000
+✅ Updated scan-history.json
+   Before: 6 scans
+   After: 5 scans
+   ✅ Deleted directory: data/runs/c/20250101-000000
+
+✅ Deletion complete!
+   Removed from history: 1
+   Deleted directories: 1

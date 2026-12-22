@@ -17,6 +17,11 @@
 # input, recorded with BUILDER/DELETER pointing at them and --update. It is
 # the specification now: change it only on purpose.
 #
+# Except, on purpose, where the Java deleter could delete outside a run's
+# directory: delete-scan.mjs refuses a channel or timestamp that is not a
+# plain name. The cases delete/traversal-*, delete/invalid-channel-*,
+# delete/empty-timestamp-single and delete/list record its output instead.
+#
 # A builder case has config.json (the builder configuration; @CASE@ and
 # @SHARED@ stand for the case's work copy and shared/), or args (one argument
 # per line) instead, and may have out/ (scan results), root/ (the pages root
@@ -169,7 +174,7 @@ for src in "$HERE"/delete/*/; do
 done
 
 if [ ${#failed[@]} -gt 0 ]; then
-    echo "${#failed[@]} of $ran cases differ from the Java version's output: ${failed[*]}"
+    echo "${#failed[@]} of $ran cases differ from the recorded output: ${failed[*]}"
     exit 1
 fi
-$UPDATE || echo "ok: $ran cases match the Java version's output"
+$UPDATE || echo "ok: $ran cases match the recorded output"

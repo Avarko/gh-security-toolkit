@@ -132,6 +132,14 @@ jobs:
               exit 1
             fi
 
+            # The channel and every timestamp become a path under
+            # data/runs/: the same channel rule as security-scan.yml, so that
+            # "..", "/" and the like never reach delete-scan.mjs.
+            if ! [[ "$CHANNEL" =~ ^[A-Za-z0-9]([A-Za-z0-9_-]{0,33}[A-Za-z0-9])?$ ]]; then
+              echo "::error::scan_channel '$CHANNEL': letters, digits, - and _, at most 35, starting and ending with a letter or digit"
+              exit 1
+            fi
+
             if [[ -z "$TIMESTAMPS" ]]; then
               echo "::error::scan_timestamps is required for DELETE_SCAN operation"
               exit 1
@@ -154,6 +162,15 @@ jobs:
               echo "range_end=$END" >> $GITHUB_OUTPUT
               echo "ℹ️  Range deletion: $START to $END"
             elif [[ "$TIMESTAMPS" =~ , ]]; then
+              IFS=, read -r -a ENTRIES <<< "$TIMESTAMPS"
+              for ENTRY in "${ENTRIES[@]}"; do
+                ENTRY="${ENTRY#"${ENTRY%%[![:space:]]*}"}"
+                ENTRY="${ENTRY%"${ENTRY##*[![:space:]]}"}"
+                if ! [[ "$ENTRY" =~ ^[0-9]{8}-[0-9]{6}$ ]]; then
+                  echo "::error::Invalid timestamp '$ENTRY' in the list. Expected: YYYYMMDD-HHMMSS, separated by commas"
+                  exit 1
+                fi
+              done
               echo "delete_mode=list" >> $GITHUB_OUTPUT
               echo "ℹ️  Multiple timestamps: $TIMESTAMPS"
             else

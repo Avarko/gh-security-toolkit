@@ -1,0 +1,8 @@
+{"version": 2, "scans": [
+  {"channel": "c", "timestamp": "20250101-000000"},
+  {"channel": "c", "timestamp": "../../../keep"},
+  {"channel": "c", "timestamp": "../../hist"},
+  {"channel": "c", "timestamp": "20250102-000000/../../../keep"},
+  {"channel": "c", "timestamp": ""},
+  {"channel": "c", "timestamp": ".hidden"}
+]}
