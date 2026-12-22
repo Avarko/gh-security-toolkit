@@ -426,7 +426,6 @@ jobs:
         run: |
           mkdir -p "$W"
           set -euo pipefail
-          # Usage: TOOLKIT=<toolkit checkout> W=<empty work dir> bash b2test.sh
           fail() { echo "::error::$*"; exit 1; }
           cd "$W"
           export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
@@ -529,6 +528,8 @@ jobs:
           [ -z "$(ls -A "$W/outside")" ] || fail "something was written outside the checkout"
           case_pr dir2file "$seed; mkdir sub; echo CVE-1 > sub/.trivyignore" ': > .semgrep.yaml; rm -r sub; echo file > sub'
           refuses dir2file "sub is not a directory"
+          case_pr unlinked "$seed; echo 'severity: [HIGH]' > b.yml; ln -s b.yml trivy.yaml" ': > .semgrep.yaml; rm trivy.yaml; echo "severity: [LOW]" > trivy.yaml'
+          refuses unlinked "runs pass once it is merged"
           # pr-config-from-base: false only reports a symlink.
           INPUT_REPO="$W/chain/src" INPUT_PR_HEAD=$(git -C "$W/chain/origin" rev-parse pr) INPUT_FROM_BASE=false INPUT_OUTPUT="$W/chain/out2.json" "$TOOLKIT/lib/scan/pr-config.sh" 2>/dev/null \
           	|| fail "from-base false refused a symlink"
