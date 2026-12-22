@@ -2,7 +2,7 @@
   "input": {
     "outdir": "@SHARED@/selftest-scan",
     "pagesRoot": "@CASE@/root",
-    "dashboardBuildDir": "@SHARED@/dashboard"
+    "dashboardBuildDir": "@CASE@/dash"
   },
   "metadata": {
     "type": "security-scan",
