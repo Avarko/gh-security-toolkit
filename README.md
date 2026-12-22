@@ -587,10 +587,10 @@ The same shape for every workflow:
 Recommended in the calling repository as well:
 
 - **Publish from the default branch, from push, schedule or
-  workflow_dispatch runs.** `publish: pages` refuses any other branch: the
-  history is trusted only from default-branch runs. A `pull_request_target`
-  or `workflow_run` run also reports the default branch while it may carry a
-  fork's code; do not publish from those. Use `publish: artifact` elsewhere.
+  workflow_dispatch runs.** `publish: pages` refuses any other branch and
+  any other event: the history is trusted only from such runs. A
+  `pull_request_target` or `workflow_run` run also reports the default
+  branch while it may carry a fork's code. Use `publish: artifact` elsewhere.
 - **One publish at a time.** Each Pages publish starts from the newest site
   data and replaces it; two that overlap both start from the same history,
   and the later deploy drops the other's scan. Give the calling jobs of
@@ -693,6 +693,7 @@ Without `fs-artifact` the workflow checks out the commit the run is for, with
 | `fail-on-error` | `true` | Fail when a scanner did not complete or the database update failed. Findings never do |
 | `save-baseline` | `false` | Upload `findings.json` as `security-findings-<channel>`, the next run's baseline. Not saved when `fail-on` fails the run |
 | `baseline-branch` | default branch | Only artifacts from runs on this branch are a baseline |
+| `baseline-workflow` | the calling workflow | Only artifacts from runs of this workflow file (`.github/workflows/<file>`) are a baseline: set it when a pull request workflow compares with a nightly one |
 | `baseline-retention-days` | repository default | 1-90 |
 | `fail-on` | `none` | `CRITICAL`, `HIGH`, `MEDIUM` or `LOW`: fail on new findings at or above it |
 | `pr-config-from-base` | `true` | On `pull_request` runs, scan with the base commit's scanner configuration ([below](#pull-requests-and-scanner-configuration)) |
@@ -704,9 +705,11 @@ Without `fs-artifact` the workflow checks out the commit the run is for, with
 Outputs: `results-artifact` (the artifact with the reports, `manifest.json`,
 `findings.json` and `FINDINGS.md`), `new-high-critical`, `has-previous`.
 
-Only artifacts uploaded by runs of this repository on its baseline branch are
-read: a pull request runs its own copy of the workflow, and one from a fork
-could otherwise upload a baseline that hides its findings. Artifacts expire,
+Only artifacts uploaded by push, schedule or workflow_dispatch runs of this
+repository on its baseline branch, of the same workflow file (or
+`baseline-workflow`), are read: a pull request runs its own copy of the
+workflow, and one from a fork, or a `pull_request_target` or `workflow_run`
+run, could otherwise upload a baseline that hides its findings. Artifacts expire,
 so run the workflow on a schedule; when the newest has expired, the next run
 has nothing to compare with and becomes the new baseline. When `fail-on`
 fails the run, the scan is not saved, so the regression keeps failing until it
