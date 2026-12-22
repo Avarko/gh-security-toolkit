@@ -529,11 +529,11 @@ __GHST_SELF_MAX_AGE_DAYS ?= 1
 __GHST_SELF_URL ?= https://raw.githubusercontent.com/Avarko/gh-security-toolkit/$(__GHST_VERSION)/Makefile.scanners
 # Under scanx, one set of stamps per clone: a branch clone confirming its own
 # file must not restart the clock of a release clone that is stale, nor the
-# other way round. Slashes and spaces in the clone's path become _, so each
-# name stays one word for make.
-__ghst_empty :=
-__ghst_space := $(__ghst_empty) $(__ghst_empty)
-__GHST_SELF_KEY := $(subst /,_,$(__GHST_VERSION))$(if $(SCANX_HOME),-$(subst $(__ghst_space),_,$(subst /,_,$(SCANX_HOME))))
+# other way round. The clone is named by a checksum of its path, read from the
+# environment (scanx exports SCANX_HOME): a name built from the path itself
+# could pass the 255-byte limit, where touch fails and the floor is silently
+# off, and two paths could map to the same name.
+__GHST_SELF_KEY := $(subst /,_,$(__GHST_VERSION))$(if $(SCANX_HOME),-$(shell printf '%s' "$$SCANX_HOME" | cksum | cut -d ' ' -f 1))
 __GHST_SELF_STAMP := $(HOME)/.cache/gh-security-toolkit/.makefile-checked-$(__GHST_SELF_KEY)
 
 # Touched when a check confirms this file is the published one, and once more
