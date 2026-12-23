@@ -655,7 +655,7 @@ Without `fs-artifact` the workflow checks out the commit the run is for, with
 ```yaml
   scan:
     needs: build
-    uses: Avarko/gh-security-toolkit/.github/workflows/scan.yml@935790fc8cf164b660440a005e34a1b99de14be8  # v3.0.1
+    uses: Avarko/gh-security-toolkit/.github/workflows/scan.yml@02b0b5de3c0218b72287c31a2a682c5527ba78b6  # v3.0.2
     permissions:
       contents: read
       actions: read        # the previous scan's findings (baseline job only)
@@ -787,7 +787,7 @@ would otherwise expand them.
 ```yaml
   security-scan:
     needs: build
-    uses: Avarko/gh-security-toolkit/.github/workflows/security-scan.yml@935790fc8cf164b660440a005e34a1b99de14be8  # v3.0.1
+    uses: Avarko/gh-security-toolkit/.github/workflows/security-scan.yml@02b0b5de3c0218b72287c31a2a682c5527ba78b6  # v3.0.2
     permissions:
       contents: read
       actions: write       # history (read) and removing the replaced site data
@@ -828,7 +828,7 @@ public site. See [docs/pages.md](docs/pages.md).
 ```yaml
   test-reports:
     needs: test
-    uses: Avarko/gh-security-toolkit/.github/workflows/test-reports.yml@935790fc8cf164b660440a005e34a1b99de14be8  # v3.0.1
+    uses: Avarko/gh-security-toolkit/.github/workflows/test-reports.yml@02b0b5de3c0218b72287c31a2a682c5527ba78b6  # v3.0.2
     permissions:
       contents: read
       actions: write
@@ -850,7 +850,7 @@ repository.
 
 ```yaml
   secret-scan:
-    uses: Avarko/gh-security-toolkit/.github/workflows/secret-scan.yml@935790fc8cf164b660440a005e34a1b99de14be8  # v3.0.1
+    uses: Avarko/gh-security-toolkit/.github/workflows/secret-scan.yml@02b0b5de3c0218b72287c31a2a682c5527ba78b6  # v3.0.2
     permissions:
       contents: read
     with:
@@ -914,7 +914,7 @@ Pin by commit, with the release after it, and let Dependabot propose each new
 release:
 
 ```yaml
-uses: Avarko/gh-security-toolkit/.github/workflows/scan.yml@935790fc8cf164b660440a005e34a1b99de14be8  # v3.0.1
+uses: Avarko/gh-security-toolkit/.github/workflows/scan.yml@02b0b5de3c0218b72287c31a2a682c5527ba78b6  # v3.0.2
 ```
 
 ```yaml

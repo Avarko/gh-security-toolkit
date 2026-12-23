@@ -19,7 +19,7 @@ Without a Slack secret the job does nothing.
 ```yaml
 jobs:
   scan:
-    uses: Avarko/gh-security-toolkit/.github/workflows/scan.yml@935790fc8cf164b660440a005e34a1b99de14be8  # v3.0.1
+    uses: Avarko/gh-security-toolkit/.github/workflows/scan.yml@02b0b5de3c0218b72287c31a2a682c5527ba78b6  # v3.0.2
     permissions:
       contents: read
       actions: read
