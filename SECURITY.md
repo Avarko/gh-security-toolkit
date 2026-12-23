@@ -202,12 +202,17 @@ before the toolkit is bootstrapped (F-5).
 scanx's own code, which runs on the host and not in the container, follows
 releases rather than main: each check moves its clone to the `vX.Y.Z` tag
 furthest along main (not the highest version, which anyone who can create a
-tag could choose), and only forward. A change therefore reaches the
-machines that run scanx through a release approved in the `release`
-environment, not through a merge. Today any writer can still create a `v*`
-tag (the tag rules forbid moving and deleting them, not creating), so the
-release gate holds only once tag creation is restricted to the release
-workflow; until then a tag on main is as strong as main itself. A clone
+tag could choose), and only forward. For scanx the tag is the release: a change
+reaches the machines that run it when a repository admin pushes the `v3.x.y`
+tag, not when it is merged. Only admins can create a `v*` tag (the "Only
+admins create release tags" ruleset). The release workflow asks for the tag
+once its tests have passed on that commit (Releasing), but nothing forces an
+admin to wait for it, and the approval in the `release` environment comes
+after the tag: it guards the GitHub release and the image's tag, not scanx.
+Dependabot reads tags too, so it can propose the version to callers before
+the approval; that change waits for the caller's merge.
+The gate for scanx is therefore the admin role;
+a writer who can merge to main cannot publish a release by tagging. A clone
 still on the `main` branch with no qualifying release to move to (before the
 first one, or if every one were deleted) follows main's tip; a clone already
 on a release stays there, and the 14-day floor refuses scans once no check
@@ -608,12 +613,14 @@ the next time, unasked and unseen. The caller's pull request is the one review
 that a compromise here cannot skip. `@main` is not a release at all: every
 merge reaches its callers on their next run.
 
-`v3.x.y` tags are not moved or deleted: the "Protect release tags" ruleset
-refuses it and the repository has immutable releases on, which locks a
-published release's tag even against an admin. `v3` is kept for callers that
-want every release as it comes, protected by a ruleset that lets only
-repository admins move it. GitHub accepts no workflow token as a bypass of a
-ruleset, so `release.yml` does not move `v3`; it prints the command for an
+Tags are guarded by three rulesets. "Only admins create release tags":
+only repository admins create a `v*` tag, a version or a major tag. "Protect
+release tags": no one moves or deletes a `v*.*.*` tag, admins included; the
+repository also has immutable releases on, which locks a published release's
+tag. "Protect tags": every other tag, `v3` among them, is moved or deleted
+only by admins. `v3` is kept for callers that want every release as it comes.
+GitHub accepts no workflow token as a bypass of a ruleset, so `release.yml`
+neither creates the version tag nor moves `v3`; it prints the commands for an
 admin to run.
 
 Pinning by commit holds everything of the toolkit that runs: the workflow
@@ -626,7 +633,7 @@ frozen: no further releases. `v1` is frozen too.
 
 ### Making a release
 
-A release is four steps, each of which someone decides:
+A release is five steps, each of which someone decides:
 
 1. **A release pull request**, from main as it is, sets `image.ref` (at the
    repository root) to the digest of a scanner image built from main and
@@ -637,19 +644,29 @@ A release is four steps, each of which someone decides:
    `test-findings.yml` tests the findings, baseline, TruffleHog and Slack
    scripts.
 2. **`[Internal] Release workflows`** (`release.yml`), dispatched from main
-   with the version and approved in the `release` environment (required
-   reviewers, `main` only; GitHub creates an environment that does not exist
-   yet with no protection, so it is set up before the first run). It runs
-   `test-workflows.yml` and `test-findings.yml` on that commit, checks that
-   there is nothing to call but the workflows (`check-no-actions.py`), that
-   the image's provenance and SBOM were signed by this repository's build
-   workflow from main, and that the image was built from main's history. It
-   tags the image `v3.x.y` in GHCR (which the GHCR cleanup keeps), creates the
-   `v3.x.y` git tag and a GitHub release naming the commit to pin, the image
-   and the tool versions.
-3. **Moving `v3`**, by a repository admin, with the commands the workflow
+   with the version. It checks the version, then runs `test-workflows.yml` and
+   `test-findings.yml` on that commit, and stops at "Check the version tag".
+3. **The `v3.x.y` git tag**, created by a repository admin with the commands
+   in the run's summary, on the commit the tests passed on, and pushed on its
+   own. No workflow token can create it: the ruleset lets only admins through.
+   Do not tag before the run: the tag can never be moved or deleted, scanx
+   follows it at once, and if main moves before the run is dispatched, the run
+   is on another commit and that version number is lost.
+
+   Then **Re-run failed jobs** on the same run (GitHub allows it for 30 days
+   after the run; do not tag for an older one), and approve it in the
+   `release` environment (required reviewers, `main` only; GitHub creates an
+   environment that does not exist yet with no protection, so it is set up
+   before the first run). The release job checks that the tag names this
+   commit, that there is nothing to call but the workflows
+   (`check-no-actions.py`), that the image's provenance and SBOM were signed
+   by this repository's build workflow from main, and that the image was built
+   from main's history. It then tags the image `v3.x.y` in GHCR (which the
+   GHCR cleanup keeps) and creates a GitHub release naming the commit to pin,
+   the image and the tool versions.
+4. **Moving `v3`**, by a repository admin, with the commands the workflow
    prints in its summary.
-4. **A documentation pull request** pointing the examples at the release:
+5. **A documentation pull request** pointing the examples at the release:
    `python3 scripts/update-doc-pins.py 3.x.y`. It rewrites every example
    pinned by commit, and every "`<release commit>`" placeholder an example of
    something not yet released was written with, to the new release's commit,

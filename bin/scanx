@@ -242,9 +242,9 @@ scanx_fetch() {
 # name in the clone cannot make the fetch fail or take their place. A release
 # is a vX.Y.Z tag (numbers without leading zeros) on main's first-parent line
 # ($1) whose bin/scanx follows releases. Of those, the one nearest main's tip
-# wins, not the highest version: any writer can create a tag, and a high
-# number put on an old commit would otherwise hold every machine there, or
-# send a fresh clone back to it. With $2, only releases that contain that
+# wins, not the highest version: a tag cannot be moved or deleted, and a high
+# number put on an old commit by mistake would otherwise hold every machine
+# there, or send a fresh clone back to it. With $2, only releases that contain that
 # commit count, so scanx never moves back.
 #
 # A fixed number of processes whatever the number of tags: tags cannot be

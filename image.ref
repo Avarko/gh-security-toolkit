@@ -1,8 +1,8 @@
 # The scanner image this release of the toolkit's workflows runs, by digest.
 #
 # Changed only by a release pull request, to the digest of a build that was
-# tested by hand; .github/workflows/release.yml then tags that commit. The
-# action refuses a tag here: a pinned release must not change its scanner.
+# tested by hand; .github/workflows/release.yml then releases that commit. It
+# refuses a tag here: a pinned release must not change its scanner.
 #
 # Built from 6b6b16a (2026-12-22): trivy v0.77.0, semgrep v1.190.0,
 # trivy-db-helper helper-v1.5.0, TruffleHog v3.100.2 (unpacked), cosign v3.1.7,

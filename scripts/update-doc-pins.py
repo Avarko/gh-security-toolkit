@@ -9,12 +9,12 @@ The examples pin the toolkit by commit, with the release after it:
 
 A release's commit exists only once it is merged and tagged, so the release
 pull request cannot name it. Run this after "[Internal] Release workflows" has
-tagged v<version>, and open a pull request with the result. It rewrites, in
+released v<version>, and open a pull request with the result. It rewrites, in
 every tracked Markdown file, each `uses:` of this repository that is pinned
 by a full commit SHA or by the placeholder "<release commit>" (used for an
 example of something not yet released), and leaves `@v3`, `@main` and
 anything else alone. The commit comes from the tag, fetched from origin, so
-the examples can only name a release that exists.
+the examples can only name a version that has been tagged.
 
 See SECURITY.md, section 6.
 """
