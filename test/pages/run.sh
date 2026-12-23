@@ -19,7 +19,8 @@
 #
 # Except, on purpose, for two things. The Java builder counted passed
 # misconfiguration checks ("Status": "PASS") as findings; site-builder.ts
-# counts failures only, and every case with shared/selftest-scan records that.
+# counts failures only, and the cases whose new history entry comes from
+# shared/selftest-scan record that.
 # And where the Java deleter could delete outside a run's
 # directory: delete-scan.mjs refuses a channel or timestamp that is not a
 # plain name. The cases delete/traversal-*, delete/invalid-channel-*,
