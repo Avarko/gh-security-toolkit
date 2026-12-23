@@ -5,7 +5,7 @@ d 755 ./assets/vendor
 f 644 0fd44d755406a383db4459ca94252395dcabd5255e1651555f016383617510ec ./assets/vendor/echarts-77aa01.js
 d 755 ./data
 d 755 ./data/hist
-f 644 a12fdb8b384d3e59c6002aa2561cb460f666043c0781c04198602445969f6a50 ./data/hist/scan-history.json
+f 644 325f3b5522ad2a7aa11d14be7040b91bc86194cb049deec31113aaa5705f97af ./data/hist/scan-history.json
 d 755 ./data/runs
 d 755 ./data/runs/selftest
 d 755 ./data/runs/selftest/20261222-081211

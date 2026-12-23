@@ -376,7 +376,9 @@ printing (`=` as `\u003d`, no final newline, null members dropped) and JDK
 17's `Double.toString` (`delete-scan.mjs` writes every number in the history
 as a double: `5.0`) are reproduced in `lib/pages/gson-compat.mjs`.
 `test/pages/` holds the Java versions' output as the expected result and
-`test-findings.yml` runs it. A change to what the builder writes is a change
+`test-findings.yml` runs it. One difference is on purpose: misconfiguration
+checks that passed (`"Status": "PASS"`, in the reports because of
+`--include-non-failures`) are not counted. A change to what the builder writes is a change
 to those files, made on purpose; `JSON.stringify` is not a drop-in.
 
 ### scan-history.json Schema

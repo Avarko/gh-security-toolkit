@@ -17,7 +17,10 @@
 # input, recorded with BUILDER/DELETER pointing at them and --update. It is
 # the specification now: change it only on purpose.
 #
-# Except, on purpose, where the Java deleter could delete outside a run's
+# Except, on purpose, for two things. The Java builder counted passed
+# misconfiguration checks ("Status": "PASS") as findings; site-builder.ts
+# counts failures only, and every case with shared/selftest-scan records that.
+# And where the Java deleter could delete outside a run's
 # directory: delete-scan.mjs refuses a channel or timestamp that is not a
 # plain name. The cases delete/traversal-*, delete/invalid-channel-*,
 # delete/empty-timestamp-single and delete/list record its output instead.

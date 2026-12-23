@@ -7,10 +7,10 @@
       "metadata": {},
       "trivyFsResults": {
         "totalVulnerabilities": {
-          "CRITICAL": 7,
-          "HIGH": 15,
-          "MEDIUM": 6,
-          "LOW": 3
+          "CRITICAL": 0,
+          "HIGH": 3,
+          "MEDIUM": 2,
+          "LOW": 1
         }
       },
       "trivyImageResults": {
