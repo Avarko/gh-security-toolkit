@@ -5,8 +5,13 @@
 # <workflow>.yml@...`):
 #   the commit  what SECURITY.md recommends, with "# v3.x.y" after it, which
 #               Dependabot keeps current
-#   v3.x.y      a new tag on that commit and on the image in GHCR, immutable
-#               (the "Protect release tags" ruleset, and immutable releases)
+#   v3.x.y      a tag on that commit and on the image in GHCR, immutable
+#               (the "Protect release tags" ruleset, and immutable releases).
+#               Only repository admins can create it ("Only admins create
+#               release tags"), and GitHub accepts no workflow token as a
+#               bypass of that ruleset, so an admin does, by hand, when the
+#               tests have passed: this run stops there and prints the
+#               commands, and goes on when its failed job is re-run
 #   v3          the major tag. This workflow does not move it: GitHub accepts
 #               no workflow token as a bypass of the ruleset that protects it,
 #               so it prints the command for a repository admin to run
@@ -16,15 +21,15 @@
 # released image once newer builds pushed it out of the newest five.
 #
 # Before running this: the release pull request that sets image.ref has been
-# merged, and the image has been tried with scanx and with the workflows. The job waits for approval in the
-# "release" environment.
+# merged, and the image has been tried with scanx and with the workflows.
+# The release job waits for approval in the "release" environment.
 name: "[Internal] Release workflows"
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, e.g. 3.0.0 (v3 is then moved by hand)"
+        description: "Version to release, e.g. 3.0.0 (the run stops after the tests for you to tag it, then re-run the failed jobs)"
         required: true
 
 concurrency:
@@ -34,10 +39,32 @@ concurrency:
 permissions: {}
 
 jobs:
+  # What would stop the release anyway, before the tests take their time: a
+  # malformed or superseded version, or its tag on another commit.
+  version:
+    name: Check the version
+    if: github.repository == 'Avarko/gh-security-toolkit' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/check-release-version.sh "$VERSION"
+
   # The workflows, on this very commit, against a project with known
   # findings, on both architectures. Whatever the release pull request ran,
   # main may have moved since.
   test:
+    needs: version
     if: github.repository == 'Avarko/gh-security-toolkit' && github.ref == 'refs/heads/main'
     # The ceiling of the workflows it calls, whose Pages jobs it skips:
     # GitHub checks every called job's permissions, run or not.
@@ -49,72 +76,63 @@ jobs:
     uses: $/.github/workflows/test-workflows.yml
 
   test-findings:
+    needs: version
     if: github.repository == 'Avarko/gh-security-toolkit' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
     uses: $/.github/workflows/test-findings.yml
 
+  # The version tag, made by hand on the commit the tests above passed on.
+  # Only now, because the tag cannot be moved or deleted, and scanx
+  # installations follow it as soon as it exists (SECURITY.md). Without it
+  # this job fails and says how to make it; "Re-run failed jobs" then
+  # continues from here, on the same commit, without repeating the tests.
+  tagged:
+    name: Check the version tag
+    needs: [test, test-findings]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Check the version and its tag
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/check-release-version.sh "$VERSION" --tag-required
+
   release:
     name: Release v${{ inputs.version }}
-    needs: [test, test-findings]
+    needs: tagged
     runs-on: ubuntu-24.04
     # Required reviewers and the main branch only, set in the repository's
     # settings: anyone who can dispatch a workflow can start this one.
     environment: release
     permissions:
-      contents: write      # the tags and the GitHub release
+      contents: write      # the GitHub release
       packages: write      # the registry tag on the released image
       attestations: read   # checking the image came from this repository's build
     steps:
-      # Credentials are kept: this job pushes the tags. Nothing it runs comes
-      # from outside this repository except the pinned login action, and it
-      # uploads no artifact for them to persist into.
+      # No credentials kept: this job pushes nothing with git (the version
+      # tag is created by hand), and gh gets the token from its step's env.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
+          persist-credentials: false
 
-      - name: Check the version
+      # Again, after the wait for approval: a newer version may be out.
+      - name: Check the version and its tag
         id: version
         env:
           VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          if ! [[ $VERSION =~ ^3\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo "::error::'$VERSION' is not a 3.x.y version. A new major is a decision of its own: see SECURITY.md, Releasing."
-            exit 1
-          fi
-          tag="v$VERSION"
-          # A tag that already names this commit is a run being finished after
-          # a failure part way through: every step below is safe to repeat.
-          # On any other commit it is a released version, which never moves.
-          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-            if [ "$(git rev-parse "$tag^{commit}")" != "$(git rev-parse HEAD)" ]; then
-              echo "::error::$tag already exists on another commit. Released versions are never moved; release the next one."
-              exit 1
-            fi
-            echo "$tag already names this commit; completing the release."
-          fi
-          # The major tag only ever moves forward. A new version must be the
-          # newest; a resumed one whose successor has been released since is
-          # completed without touching it.
-          newest=$(git tag -l 'v3.*.*' | sort -V | tail -n 1)
-          move_major=true
-          if [ -n "$newest" ] && [ "$newest" != "$tag" ] \
-             && [ "$(printf '%s\n%s\n' "$newest" "$tag" | sort -V | tail -n 1)" != "$tag" ]; then
-            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-              echo "::warning::$newest is newer than $tag; v${VERSION%%.*} stays on $newest."
-              move_major=false
-            else
-              echo "::error::$tag is not newer than $newest."
-              exit 1
-            fi
-          fi
-          {
-            echo "tag=$tag"
-            echo "move_major=$move_major"
-            echo "major=v${VERSION%%.*}"
-          } >> "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/check-release-version.sh "$VERSION" --tag-required
 
       # No composite action, no workflow calling the toolkit by name: what a
       # caller pins is all that runs (SECURITY.md, Trust model).
@@ -209,7 +227,7 @@ jobs:
           fi
           echo "ghcr.io/${repo}:${TAG} -> $DIGEST"
 
-      - name: Tag the release
+      - name: Summary of the tag and what follows
         env:
           TAG: ${{ steps.version.outputs.tag }}
           MAJOR: ${{ steps.version.outputs.major }}
@@ -217,13 +235,7 @@ jobs:
           IMAGE: ${{ steps.image.outputs.ref }}
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-            git tag -a "$TAG" -m "$TAG" -m "Scanner image: $IMAGE" HEAD
-            git push origin "refs/tags/$TAG"
-          fi
-          echo "$TAG -> $(git rev-parse HEAD)"
+          echo "$TAG -> $(git rev-parse HEAD), scanner image $IMAGE"
           # The major tag is moved by a repository admin, the one role its
           # ruleset lets through; a workflow token cannot be.
           if [ "$MOVE_MAJOR" = true ]; then

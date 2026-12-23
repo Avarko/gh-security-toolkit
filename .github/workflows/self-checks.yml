@@ -67,6 +67,13 @@ jobs:
       - name: scanx scripts pass shellcheck
         run: shellcheck --shell=sh bin/scanx install.sh uninstall.sh libexec/scanx-trufflehog.sh
 
+      # release.yml itself runs only when a release is made.
+      - name: The release's version rules
+        run: |
+          set -euo pipefail
+          shellcheck --severity=warning scripts/check-release-version.sh test/release/run.sh
+          test/release/run.sh
+
       # The workflows' code: everything a job runs besides GitHub's actions.
       - name: lib scripts pass shellcheck
         run: |
@@ -135,16 +142,13 @@ jobs:
       # --strict-collection fails on a workflow zizmor cannot parse rather
       # than skipping it with a warning.
       #
-      # Accepted:
-      #   artipacked in release.yml: the release job's checkout keeps its
-      #   token to push the tags, and uploads no artifact. Low as reported
-      #   here, online (checkout v6 and later); offline zizmor cannot tell
-      #   the version and says medium.
+      # Accepted: none. (artipacked in release.yml was, while its checkout
+      # kept the token to push the version tag; that tag is created by hand
+      # now and the checkout keeps no credentials.)
       - name: Fail on findings not accepted
         env:
           GH_TOKEN: ${{ github.token }}
-          ACCEPTED: |
-            artipacked .github/workflows/release.yml Low
+          ACCEPTED: ""
         run: |
           set -euo pipefail
           "$RUNNER_TEMP/zizmor/zizmor" --format json --no-progress --no-exit-codes --strict-collection . > "$RUNNER_TEMP/zizmor.json"
