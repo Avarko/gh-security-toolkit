@@ -10,7 +10,8 @@
 // It replaced a Java (JBang + Gson) builder and writes byte for byte what that
 // wrote from the same input, so that existing sites carry on unchanged:
 // test/pages/ holds the cases, with the Java version's output as the expected
-// result. gson-compat.mjs explains which Gson and JDK behaviours that takes.
+// result, except that passed misconfiguration checks are not counted (see
+// trivyStats). gson-compat.mjs explains which Gson and JDK behaviours that takes.
 // Its stdout is the Java version's too; stderr warnings are its own.
 
 import fs from 'node:fs';
@@ -448,6 +449,11 @@ type VulnStats = { critical: number; high: number; medium: number; low: number; 
 
 // FindingsTransformer.parseTrivyVulnStats / parseTrivyMisconfigStats: a
 // malformed part stops the count where it is, keeping what was counted.
+//
+// Unlike the Java builder, a misconfiguration check that passed is not
+// counted: the scans run with --include-non-failures (Makefile.scanners), so
+// the report lists passed checks too, with "Status": "PASS" and the severity a
+// failure would have. An entry without a Status is counted, as before.
 function trivyStats(json: JsonObject | null, member: string): VulnStats {
   const stats = { critical: 0, high: 0, medium: 0, low: 0, scanned: false };
   if (json === null) return stats;
@@ -458,7 +464,9 @@ function trivyStats(json: JsonObject | null, member: string): VulnStats {
       const r = asObject(re);
       if (!r.has(member) || isJsonNull(r.get(member))) continue;
       for (const ve of elements(memberArray(r, member))) {
-        switch (getString(asObject(ve), 'Severity', 'UNKNOWN').toUpperCase()) {
+        const v = asObject(ve);
+        if (member === 'Misconfigurations' && getString(v, 'Status', 'FAIL') !== 'FAIL') continue;
+        switch (getString(v, 'Severity', 'UNKNOWN').toUpperCase()) {
           case 'CRITICAL': stats.critical++; break;
           case 'HIGH': stats.high++; break;
           case 'MEDIUM': stats.medium++; break;
