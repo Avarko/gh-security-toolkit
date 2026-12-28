@@ -453,7 +453,7 @@ jobs:
 
       - name: Upload the site
         if: inputs.publish == 'pages'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
           path: ${{ runner.temp }}/pages/site
           name: __gh_security_toolkit__github_pages_deployment-${{ env.GHST_WORKFLOW }}-${{ inputs.channel }}-${{ github.run_attempt }}
