@@ -20,17 +20,17 @@ DS-0026
 # the HIGH; the MEDIUMs are listed so local scans that include MEDIUM do not
 # report the same unreachable package four more times. All five are fixed in
 # mcp 1.30.0, and they expire so they come back if Semgrep has not moved.
-# Renewed on 2026-12-11 from 2026-12-15: Semgrep 1.189.0 still pins 1.29.0.
+# Renewed on 2027-01-02: Semgrep 1.190.0, the newest, still pins 1.29.0.
 # HIGH   GHSA-qx49-fqc8-xw99  OAuth client sends credentials to a server-chosen authorization server
-CVE-2026-115563 exp:2027-01-15
+CVE-2026-115563 exp:2027-02-15
 # MEDIUM GHSA-w4fh-qvv9-3v23  server bearer-token auth accepts tokens for another resource server
-CVE-2026-116684 exp:2027-01-15
+CVE-2026-116684 exp:2027-02-15
 # MEDIUM GHSA-5h93-6whr-6q8j  client transports follow cross-origin redirects with headers and bodies
-CVE-2026-116685 exp:2027-01-15
+CVE-2026-116685 exp:2027-02-15
 # MEDIUM GHSA-rwrf-2pqf-9j8j  client fetches server-chosen $ref URLs validating tool output
-CVE-2026-116686 exp:2027-01-15
+CVE-2026-116686 exp:2027-02-15
 # MEDIUM GHSA-84m7-p3x7-pcfv  unbounded sessions in the StreamableHTTP server transport
-CVE-2026-59951 exp:2027-01-15
+CVE-2026-59951 exp:2027-02-15
 
 # klauspost/compress (GHSA-fpmh-frq8-7rj8): a crafted two-block zstd frame
 # makes the decoder panic instead of returning an error. Fixed in v1.20.2.
@@ -39,13 +39,14 @@ CVE-2026-59951 exp:2027-01-15
 # copies. The effect is a crash, not code execution, and crane does not
 # decode zstd on the toolkit's paths: it is used for ls,
 # manifest, digest and blob (raw bytes, gunzipped by tar). It expires so the
-# entry comes back once crane has had time to ship a fix.
+# entry comes back once crane has had time to ship a fix. Renewed on
+# 2027-01-02: v0.22.1 is still the newest crane.
 # The ID is ignored in every binary, not only crane. TruffleHog is the
 # one that does decode zstd from untrusted input (archives in a scanned
 # repository); v3.100.2 has compress v1.20.5, but a TruffleHog bump before
 # this expires must be checked for it by hand, as the self-check will not.
 # HIGH   GHSA-fpmh-frq8-7rj8  zstd: panic on two-block frames
-CVE-2026-116591 exp:2027-01-15
+CVE-2026-116591 exp:2027-02-15
 
 # Go's December security release: the standard library (net/http, mime,
 # encoding/json, the IDNA hostname conversion, TLS through an HTTPS proxy)
@@ -55,7 +56,7 @@ CVE-2026-116591 exp:2027-01-15
 # release should carry both. cosign v3.1.7 takes x/net v0.64.0 (and
 # compress v1.20.3, see above) but is still built with go1.27.3, so it keeps
 # the stdlib ones. TruffleHog v3.100.2 and trivy-db-helper
-# helper-v1.4.1 are built with go1.27.5 and need none of this, but the IDs
+# helper-v1.5.0 are built with go1.27.5 and need none of this, but the IDs
 # are ignored in every binary: the self-check no longer shows whether those
 # two (or crane) carry them, so a rebuilt image is checked by hand with
 # `go version -m` on trufflehog, trivy-db-helper and crane. In Trivy and
@@ -63,16 +64,17 @@ CVE-2026-116591 exp:2027-01-15
 # vulnerability databases and Sigstore, which the toolkit already trusts to
 # serve what it verifies; the effect is mostly memory or CPU exhaustion,
 # and no HTTPS proxy is used. They expire so they come back if neither tool
-# has shipped a release built with go1.27.5 by then.
+# has shipped a release built with go1.27.5 by then. Renewed on 2027-01-02:
+# v0.77.0 and v3.1.7 are still the newest; Trivy v0.78.0 is due 2027-01-31.
 # HIGH   IDNA hostname conversion does not limit its input size
-CVE-2026-97044 exp:2027-01-15
+CVE-2026-97044 exp:2027-02-15
 # HIGH   net/http: a backend sending very many trailers exhausts memory
-CVE-2026-97047 exp:2027-01-15
+CVE-2026-97047 exp:2027-02-15
 # HIGH   mime: a crafted Content-Type or Content-Disposition header
-CVE-2026-97048 exp:2027-01-15
+CVE-2026-97048 exp:2027-02-15
 # HIGH   mime: a small Content-Disposition field or file name
-CVE-2026-97049 exp:2027-01-15
+CVE-2026-97049 exp:2027-02-15
 # HIGH   encoding/json: crafted input makes decoding build very many error values
-CVE-2026-97050 exp:2027-01-15
+CVE-2026-97050 exp:2027-02-15
 # HIGH   an HTTPS proxy can observe content it should not
-CVE-2026-97053 exp:2027-01-15
+CVE-2026-97053 exp:2027-02-15

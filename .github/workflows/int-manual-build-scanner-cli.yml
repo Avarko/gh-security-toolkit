@@ -854,12 +854,13 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # BuildKit runs every build step, so its image is pinned by digest like
-      # anything else that does: buildx-stable-1 is a moving tag. This is the
-      # digest it resolved to on 2026-10-12 (BuildKit v0.33.1).
+      # anything else that does: buildx-stable-1 is a moving tag. This is
+      # moby/buildkit:v0.35.2, chosen over v0.33.1 for the two HIGHs it fixes
+      # (CVE-2026-147367, CVE-2026-147368).
       - name: Set up Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
         with:
-          driver-opts: image=moby/buildkit@sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
+          driver-opts: image=moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
 
       # The same tag list as the merge job, though no tag is pushed here:
       # metadata-action derives org.opencontainers.image.version from it, and
